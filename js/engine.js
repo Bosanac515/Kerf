@@ -53,7 +53,7 @@
     if (/swiftshader|llvmpipe|basic render/i.test(name)) return 4;
     return /intel(?!.*\barc\b)|\buhd\b|\biris\b|radeon(\(tm\))? (graphics|vega)|vega \d|mali|adreno/i.test(name) ? 1 : 0;
   }
-  K.setQuality = function (q) { K.quality = q in K.QUALITY ? q : 'auto'; K.setLevel(K.quality === 'auto' ? firstLevel() : K.QUALITY[q]); };
+  K.setQuality = function (q) { K.quality = q in K.QUALITY ? q : 'auto'; top = K.quality === 'auto' ? firstLevel() : K.QUALITY[q]; good = tries = 0; K.setLevel(top); };
   K.setLevel = function (i) {
     const L = K.LEVELS[(K.level = Math.max(0, Math.min(K.LEVELS.length - 1, i)))], c = K.composer; K.ao.enabled = L.ao > 0; K.smaa.enabled = !L.aa;
     if (c.renderTarget1.samples !== L.aa) for (const t of [c.renderTarget1, c.renderTarget2]) { t.samples = L.aa; t.dispose(); }
@@ -66,11 +66,12 @@
     K.camera.aspect = w / h; K.camera.updateProjectionMatrix(); if (K.dyn && K.dyn.motes) K.dyn.motes.material.uniforms.uH.value = h * px;
   };
 
-  // On Auto, step down quietly if the computer can't keep up.
-  let acc = 0, n = 0, wait = 40;
+  // On Auto, step down quietly if the computer can't keep up. After a long smooth stretch, try one level up again, twice at most.
+  let acc = 0, n = 0, wait = 40, good = 0, tries = 0, top = 0;
   K.autoTune = function (dt) {
     if (K.quality !== 'auto' || document.hidden || dt > 0.25) return; if (wait > 0) { wait--; return; }
-    acc += dt; if (++n < 60) return; const fps = n / acc; acc = n = 0; if (fps < K.LEVELS[K.level].fps) K.setLevel(K.level + 1);
+    acc += dt; if (++n < 60) return; const fps = n / acc; acc = n = 0; 
+    if (fps < K.LEVELS[K.level].fps) { good = 0; K.setLevel(K.level + 1); } else if (fps > 56 && K.level > top && tries < 2) { if (++good >= 10) { good = 0; tries++; K.setLevel(K.level - 1); } } else good = 0;
   };
 
   K.damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt));
