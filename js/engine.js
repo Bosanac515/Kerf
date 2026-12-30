@@ -30,7 +30,7 @@
     const out = new T.OutputPass(); c.addPass(out);
     // a little more punch than the stock film curve
     out.material.fragmentShader = out.material.fragmentShader.replace('// color space', `vec3 kc=gl_FragColor.rgb; float kl=dot(kc,vec3(.2126,.7152,.0722)); kc=max(mix(vec3(kl),kc,1.06),0.); gl_FragColor.rgb=pow(kc,vec3(1.16))*1.1;\n// color space`).replace('gl_FragColor = texture2D( tDiffuse, vUv );', 'gl_FragColor = clamp( texture2D( tDiffuse, vUv ), 0.0, 500.0 );');
-    K.smaa = new T.SMAAPass(); c.addPass(K.smaa);
+    K.smaa = new T.SMAAPass(); for (const t of [K.smaa._edgesRT, K.smaa._weightsRT]) t.texture.type = T.UnsignedByteType; c.addPass(K.smaa); // small buffers: same picture, less memory traffic
     K.setQuality(K.save ? K.save.quality : 'auto');
     addEventListener('resize', K.resize); K.resize();
   };
@@ -71,7 +71,9 @@
   K.autoTune = function (dt) {
     if (K.quality !== 'auto' || document.hidden || dt > 0.25) return; if (wait > 0) { wait--; return; }
     acc += dt; if (++n < 60) return; const fps = n / acc; acc = n = 0; 
-    if (fps < K.LEVELS[K.level].fps) { good = 0; K.setLevel(K.level + 1); } else if (fps > 56 && K.level > top && tries < 2) { if (++good >= 10) { good = 0; tries++; K.setLevel(K.level - 1); } } else good = 0;
+    // on a dense screen a slightly lower resolution is hard to see, so prefer smooth motion there
+    const need = K.LEVELS[K.level].fps + (devicePixelRatio > 1.2 && K.level < 3 ? 9 : 0);
+    if (fps < need) { good = 0; K.setLevel(K.level + 1); } else if (fps > 56 && K.level > top && tries < 2) { if (++good >= 10) { good = 0; tries++; K.setLevel(K.level - 1); } } else good = 0;
   };
 
   K.damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt));

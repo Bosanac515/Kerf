@@ -29,7 +29,9 @@ disagree about the drawings.
   To remove one:
   `npx wrangler d1 execute kerf-scores --remote --command "DELETE FROM scores WHERE day='2026-12-30' AND name='Bob'"`
 - **What it stores.** The nickname, the score, the time and a random player code. It also keeps a scrambled version of
-  the network address for up to three days, to stop floods (60 posts a day per network). No emails, no accounts.
+  the network address for up to three days, mixed with a random secret (`SALT`) that only Cloudflare holds. No emails, no accounts.
+- **Floods.** One network can make 100 requests a minute and post 60 scores a day. People looking at the board within a few
+  seconds share one database read, so a crowd stays within the free limits.
 - **Names** are cut to 16 letters and checked against a short list of rude words. Add more to `RUDE` in `src/handler.js`.
 - **Limiting it to the site.** Change `SITE` in `wrangler.jsonc` and deploy again. The copy in your folder then can't
   post scores.
