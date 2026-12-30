@@ -1,0 +1,9 @@
+{
+  "name": "kerf-leaderboard",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  // Which website may use this leaderboard. "*" allows any, including the game opened from your own folder.
+  // To limit it to your site, put its address, with no slash at the end: "https://kerf.bosatek.com"
+  "vars": { "SITE": "*" },
+  "d1_databases": [{ "binding": "DB", "database_name": "kerf-scores", "database_id": "e093de41-b56b-4cb3-a2c9-f464152b4de2" }]
+}
