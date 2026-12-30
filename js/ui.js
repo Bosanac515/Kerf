@@ -9,11 +9,11 @@
   tp.show = (o) => { if (!tp.on) { K.sound.tape(true); } Object.assign(tp, { target: null, text: '' }, o, { on: true }); };
   tp.hide = () => { if (tp.on) K.sound.tape(false); tp.on = false; };
   UI.drawTape = function (dt) {
-    const cv = $('tape'), W = innerWidth, H = 166, px = Math.min(2, devicePixelRatio || 1); if (cv.width !== Math.round(W * px)) { cv.width = Math.round(W * px); cv.height = H * px; }
-    const room = W - 32 - 128 - 40; const max = tp.mode === 'pct' ? 100 : tp.max || 28; tp.ppi = tp.mode === 'pct' ? room / 100 : Math.min(tp.mode === 'dia' ? 330 : 46, room / max);
+    const cv = $('tape'), S = K.tapeScale || 1, W = innerWidth / S, H = 166, px = Math.min(2, devicePixelRatio || 1); if (cv.width !== Math.round(innerWidth * px) || cv.height !== Math.round(H * S * px)) { cv.width = Math.round(innerWidth * px); cv.height = Math.round(H * S * px); if (S !== 1) cv.style.height = H * S + 'px'; tp.pw = 0; }
+    const room = W - 32 - 128 - 40 - (K.tapeReserve || 0) / S; const max = tp.mode === 'pct' ? 100 : tp.max || 28; tp.ppi = tp.mode === 'pct' ? room / 100 : Math.min(tp.mode === 'dia' ? 330 : 46, room / max);
     const goal = tp.on ? tp.value * tp.ppi : 0; tp.x = K.damp(tp.x, goal, tp.on ? 22 : 16, dt); tp.shown = K.damp(tp.shown, tp.on ? 1 : 0, 9, dt);
     if (Math.abs(tp.x - tp.px) < 0.05 && tp.shown === tp.ps && tp.text === tp.pt && tp.target === tp.pg && tp.pw === W) return; Object.assign(tp, { px: tp.x, ps: tp.shown, pt: tp.text, pg: tp.target, pw: W });
-    const g = cv.getContext('2d'); g.setTransform(px, 0, 0, px, 0, 0); g.clearRect(0, 0, W, H); if (tp.shown < 0.01) return; g.globalAlpha = Math.min(1, tp.shown * 1.6); g.translate(32, (1 - tp.shown) * 90);
+    const g = cv.getContext('2d'); g.setTransform(px * S, 0, 0, px * S, 0, 0); g.clearRect(0, 0, W, H); if (tp.shown < 0.01) return; g.globalAlpha = Math.min(1, tp.shown * 1.6); g.translate(32, (1 - tp.shown) * 90);
     const y = 100, h = 42, L = tp.x + 30;
     g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 14; g.shadowOffsetY = 5; g.fillStyle = '#ffc61a'; g.fillRect(0, y, L, h); g.shadowColor = 'transparent';
     const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#ffdd5e'); gr.addColorStop(0.35, '#ffc61a'); gr.addColorStop(1, '#d99a00'); g.fillStyle = gr; g.fillRect(0, y, L, h);

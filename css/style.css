@@ -146,3 +146,84 @@ kbd{display:inline-grid;place-items:center;min-width:27px;height:27px;padding:0 
 @page{size:landscape;margin:.45in}
 @media print{:root{color-scheme:light}html,body{height:auto;overflow:visible;background:#fff}body>*:not(#print){display:none!important}#print{display:block!important}.sheet{break-after:page;break-inside:avoid}.sheet:last-child{break-after:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media(max-width:900px){.lower,.projects{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- phones and tablets: every rule here needs the class that touch.js adds ---------- */
+#rotate{display:none}
+body.touch{-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+body.touch #view{width:100%;height:100%;touch-action:none}
+body.touch :focus:not(input):not(textarea){outline:0}
+body.touch kbd,body.touch #title dl{display:none}
+body.touch #prompt{pointer-events:auto;left:auto;top:auto;right:max(18px,env(safe-area-inset-right));bottom:20px;transform:none;min-height:54px;padding:12px 22px;max-width:56vw;white-space:normal}
+body.touch #prompt:not(.no){background:var(--tape);color:var(--ink);box-shadow:0 4px 0 #a87a00}
+body.touch #ticket{pointer-events:auto}
+body.touch #menu{min-height:40px}
+body.touch #acts button{min-height:44px}
+body.touch .tool{min-height:44px}
+#stick{position:fixed;left:max(24px,env(safe-area-inset-left));bottom:22px;width:112px;height:112px;border-radius:50%;background:rgba(12,32,27,.38);box-shadow:inset 0 0 0 2px rgba(255,255,255,.38);pointer-events:none}
+#knob{position:absolute;left:32px;top:32px;width:48px;height:48px;border-radius:50%;background:var(--tape);box-shadow:0 3px 8px rgba(0,0,0,.45)}
+#hold{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:14px;width:92px;height:92px;border-radius:50%;pointer-events:auto;touch-action:none;background:var(--tape);color:var(--ink);font:900 27px/1 var(--big);box-shadow:0 5px 0 #a87a00,0 8px 18px rgba(0,0,0,.45)}
+#hold.on{transform:translateY(4px);box-shadow:0 1px 0 #a87a00}
+#nudge{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:116px;display:flex;gap:8px;pointer-events:auto}
+#nudge button{width:44px;height:44px;border-radius:6px;background:rgba(15,50,42,.94);font-size:26px}
+body.touch.aiming #hint{right:120px}
+
+/* small screens */
+body.phone{font-size:14px}
+body.phone button{font-size:14px}
+body.phone #ticket{left:max(8px,env(safe-area-inset-left));top:8px;width:204px;padding:7px 10px 8px 32px;max-height:calc(100% - 16px);overflow:auto}
+body.phone #ticket::before{left:11px;top:13px;width:10px;height:10px;box-shadow:0 0 0 3px var(--red)}
+body.phone #ticket h2{font-size:19px;padding-right:34px}
+body.phone #ticket .sub{font-size:12px;margin:2px 0 3px}
+body.phone #ticket li,body.phone #ticket .rule{font-size:12.5px}
+body.phone #ticket .pay{font-size:17px;top:8px;right:9px}
+body.phone #ticket ol{padding-top:3px;margin-top:3px}
+body.phone #ticket:not(.open):not(.blank) .sub,body.phone #ticket:not(.open) .rule,body.phone #ticket:not(.open) li:not(.now){display:none}
+body.phone.at-station #ticket,body.phone.at-station #till{display:none}
+body.phone #till{right:max(10px,env(safe-area-inset-right));top:6px}
+body.phone #cash{font-size:30px}body.phone #count{font-size:12px}
+body.phone #menu{margin-top:4px}
+body.phone #toast{top:8px;font-size:14px;padding:8px 14px;max-width:52vw}body.phone.at-station #toast{top:96px}
+body.phone #tools{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));top:6px;bottom:auto;flex-wrap:nowrap;overflow-x:auto;justify-content:safe center;pointer-events:auto;gap:5px}
+body.phone .tool{flex:none;font-size:13px;padding:6px 10px;min-height:40px}body.phone .tool i{width:13px;height:13px}
+body.phone #hint{left:max(80px,env(safe-area-inset-left));right:80px;top:52px;bottom:auto;margin:0 auto;max-width:32em;font-size:13.5px;text-align:center}
+body.phone #station:has(#tools:empty) #hint{top:10px}
+body.phone #acts{left:max(10px,env(safe-area-inset-left));right:auto;top:92px;bottom:auto;justify-items:start}
+body.phone #acts button{padding:9px 13px}
+body.phone #clock{left:auto;right:max(12px,env(safe-area-inset-right));top:56px;transform:none;font-size:34px}
+body.phone #ref{left:auto;right:10px;top:92px;width:146px;padding:6px}
+body.phone #edge{font-size:16px;top:40%;padding-block:8px}
+body.phone #info{right:max(8px,env(safe-area-inset-right));top:8px;bottom:8px;transform:none;width:250px;padding:12px 14px;gap:4px;overflow:auto;touch-action:pan-y;align-content:start}
+body.phone #info input{font-size:22px}body.phone #info p{font-size:12.5px}body.phone #info button{padding:9px 10px}body.phone .stars.big{width:90px;height:28px}
+body.phone #panel{padding:6px max(6px,env(safe-area-inset-right)) 6px max(6px,env(safe-area-inset-left))}
+body.phone #card{padding:12px 14px 14px;overscroll-behavior:contain}
+body.phone #card h1{font-size:28px;margin-bottom:4px}body.phone .lead{font-size:14px;margin-bottom:8px}
+body.phone .jobs{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+body.phone .job{padding:8px 9px 10px}body.phone .job img{aspect-ratio:2.1;margin-bottom:6px}
+body.phone .job h2{font-size:19px}body.phone .job .spec{font-size:12px;margin:2px 0 5px}body.phone .job .note{font-size:15px}body.phone .job .who{font-size:14px;margin-bottom:6px}
+body.phone .job.quest .note,body.phone .job.quest .who{font-size:12px}
+body.phone .job .row{flex-wrap:wrap;gap:5px}body.phone .job .row b{font-size:23px}body.phone .job .row .main{padding:9px 10px!important;font-size:12.5px}
+body.phone .one{grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:14px;margin-top:8px;align-items:start}body.phone .side{gap:8px}
+body.phone .woods{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}body.phone .wood img{height:48px}body.phone .wood div{display:block;padding:6px 8px 8px}body.phone .wood b{font-size:18px}body.phone .wood span{display:block;font-size:12px;white-space:normal;margin-top:2px}
+body.phone .projects{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}body.phone .project div{padding:6px 8px 8px;gap:2px}body.phone .project b{font-size:17px}body.phone .project span{font-size:12px}
+body.phone .two{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;margin-top:8px}body.phone .two dl{gap:5px 10px;font-size:13px}body.phone .set{gap:7px}body.phone .opt{gap:8px}body.phone input[type=range]{width:150px}
+body.phone .seg button{padding:8px 11px}body.phone .seg span{font-size:12px}
+body.phone .foot{margin-top:10px;gap:6px}body.phone #card button.main,body.phone #card button.plain{padding:10px 13px}
+body.phone .book section{grid-template-columns:150px minmax(0,1fr);gap:12px;padding:10px 0}body.phone .book .ch h2{font-size:20px}body.phone .book .ch p{font-size:12px}
+body.phone .plates{gap:6px}body.phone .plate{padding:6px 7px 8px}body.phone .plate b{font-size:15px}body.phone .plate span,body.phone .plate em{font-size:11.5px}
+body.phone .spread{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}body.phone .fig{padding:10px 6px}body.phone .txt{gap:7px}body.phone .txt .fact{font-size:13.5px}body.phone .txt .place{font-size:13px;margin-top:-4px}
+body.phone .lower{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:12px;padding-top:10px}body.phone .book h1.big{font-size:46px!important}body.phone .cal{gap:3px}body.phone .cal div{height:36px;padding:2px 4px}body.phone .cal b{font-size:14px}body.phone .cal span{font-size:10px}
+body.phone .good{padding:8px 10px}body.phone .good b{font-size:17px}body.phone .good p{font-size:12px}
+body.phone .stamp{font-size:26px;border-width:3px}
+@media(orientation:landscape){
+body.phone #title{padding:0 0 14px max(24px,env(safe-area-inset-left))}
+body.phone #title h1{font-size:min(40vh,24vw)}
+body.phone .def{font-size:13px}body.phone .lede{font-size:15px;margin:.2em 0 .6em}
+body.phone #go{font-size:22px;padding:11px 20px 12px}body.phone #today{padding:12px 15px}
+}
+@media(orientation:portrait){
+body.phone.playing #rotate,body.phone.opening #rotate{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:30px;text-align:center;background:var(--green2)}
+#rotate i{width:54px;height:96px;border:5px solid var(--tape);border-radius:11px;animation:tip 2.2s ease-in-out infinite}
+#rotate b{font:900 32px/1.05 var(--big)}#rotate span{font-size:15px;opacity:.8}
+}
+@keyframes tip{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+body.touch:not(.phone) #acts{bottom:180px}

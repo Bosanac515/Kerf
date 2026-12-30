@@ -2,7 +2,7 @@
 
 Play it at **https://kerf.bosatek.com**, or double-click `index.html` in a copy of this folder to play offline.
 It works in Chrome, Edge and Firefox.
-A desktop or laptop with a mouse is best.
+A desktop or laptop with a mouse is best. Phones and tablets get touch controls: left thumb walks, drag to look, and machines have their own buttons. On a phone, hold it sideways.
 
 ## How to play
 

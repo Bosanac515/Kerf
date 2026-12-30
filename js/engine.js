@@ -49,6 +49,7 @@
   K.QUALITY = { high: 0, medium: 1, low: 3 };
   // built-in graphics share the computer's memory, so they start one level down
   function firstLevel() {
+    if (window.KERF_TOUCH) return 2; // phones start without the soft contact shadows
     const gl = K.renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
     if (/swiftshader|llvmpipe|basic render/i.test(name)) return 4;
     return /intel(?!.*\barc\b)|\buhd\b|\biris\b|radeon(\(tm\))? (graphics|vega)|vega \d|mali|adreno/i.test(name) ? 1 : 0;
