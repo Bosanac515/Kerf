@@ -66,7 +66,7 @@
       const b = K.project(j.pid), off = (j.joint && j.joint.off) || [], holes = b.joint.holes ? b.joint.holes.map((h, i) => [h[0] + (off[i] ? off[i][0] : 0), h[1] + (off[i] ? off[i][1] : 0)]) : null;
       b.place(holes).forEach(([key, at], i) => {
         const d = Object.assign({}, j.parts[key], { sand: 1, fin: 0, finish: null, mark: null }); d.seed = [d.seed[0] + i * 1.37, d.seed[1] * (i % 2 ? 1 : 0.8), d.seed[2] + (i % 3) * 0.013];
-        if (b.joint.type === 'dovetail') { d.w = DT.w * IN; const pr = b.parts.find((p) => p.key === key); d.poly = key === 'side' ? tails(pr.inches, off) : pins(pr.inches); d.len = pr.inches * IN; }
+        if (b.joint.type === 'dovetail') { d.w = DT.w * IN; delete d.edge; delete d.burn; const pr = b.parts.find((p) => p.key === key); d.poly = key === 'side' ? tails(pr.inches, off) : pins(pr.inches); d.len = pr.inches * IN; }
         const p = K.Piece.from(d); p.obj.position.copy(at.p); p.obj.quaternion.copy(at.q); this.obj.add(p.obj); this.items.push({ p, key, home: at.p.clone(), out: at.out });
       });
       if (b.floor) { const m = new T.Mesh(K.addWp(K.cbox(12.9 * IN, 0.25 * IN, 6.9 * IN, 0.001)), K.M.w_pine); m.position.y = 0.6 * IN; m.castShadow = m.receiveShadow = true; this.obj.add(m); this.floor = m; }

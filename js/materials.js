@@ -75,6 +75,22 @@ vec3 kBump(vec3 vp,vec3 n,float h,float s){
 }
 `;
 
+  // the same wood in two species, glued up as strips or as a checkerboard with the end grain showing
+  const WOOD2 = (() => {
+    const a = WOOD.indexOf('vec3 kWood('), b = WOOD.indexOf('vec3 kBump('); const one = WOOD.slice(a, b).replace('kWood(vec3 p)', 'kWoodS(vec3 p,vec3 cA,vec3 cB,vec4 cW)').replace(/\buA\b/g, 'cA').replace(/\buB\b/g, 'cB').replace(/\buW\b/g, 'cW');
+    return WOOD.slice(0, a) + one + `
+uniform vec3 uA2,uB2,uSd; uniform vec4 uW2; uniform float uLE[10]; uniform float uLN,uCh;
+vec3 kWood(vec3 w){
+  vec3 q=w-uSd,p=w; float i=0.,j=0.,d=1.;
+  for(int k=0;k<10;k++){ if(float(k)<uLN){ i+=step(uLE[k],q.z); d=min(d,abs(q.z-uLE[k])); } }
+  if(uCh>.5){ float c=(q.x+.3556)/.03175; j=floor(c); d=min(d,(.5-abs(fract(c)-.5))*.03175); p=vec3(w.y+.3,(fract(c)-.5)*.03175,w.z); }
+  float a=kh(vec3(i+1.,j+2.,5.)),b=kh(vec3(j+3.,i+7.,2.)); p+=vec3(a*9.,(a-.5)*.16,(b-.5)*.2);
+  float o=mod(i+j,2.); vec3 col=kWoodS(p,mix(uA,uA2,o),mix(uB,uB2,o),mix(uW,uW2,o));
+  float gx=length(fwidth(w)); return col*(1.-.5*(1.-smoothstep(.0002,.0008+gx,d)));
+}
+` + WOOD.slice(b);
+  })();
+
   const VERT_HEAD = `attribute vec3 wp; varying vec3 vWp;\n`;
 
   function woodUniforms(sp, o) {
@@ -110,18 +126,19 @@ vec3 kBump(vec3 vp,vec3 n,float h,float s){
   };
 
   /* Wood for the piece in your hands: raw, sanded and finished states blend through a painted mask. */
-  K.pieceMat = function (species, mask, marks) {
+  K.pieceMat = function (species, mask, marks, lam) {
     const sp = K.SPECIES[species];
     const m = new T.MeshStandardMaterial({ roughness: 0.6, metalness: 0 });
     const u = (m.userData.u = Object.assign(woodUniforms(sp, {}), {
       uMask: { value: mask }, uFin: { value: new T.Color('#fff') }, uMode: { value: 0 }, uMarks: { value: marks },
     }));
+    if (lam) { const s2 = K.SPECIES[lam.w[1]], cuts = K.lamCuts(lam.p), le = new Array(10).fill(9); cuts.forEach((v, i) => (le[i] = v * K.IN)); Object.assign(u, { uA2: { value: new T.Color(s2.a) }, uB2: { value: new T.Color(s2.b) }, uW2: { value: new T.Vector4(s2.freq, s2.con, s2.pore, s2.fib) }, uSd: { value: new T.Vector3() }, uLE: { value: le }, uLN: { value: cuts.length }, uCh: { value: lam.p === 'check' ? 1 : 0 } }); }
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       s.vertexShader = 'attribute vec2 mk; varying vec2 vMk;\n' + VERT_HEAD +
         s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=wp; vMk=mk;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uMask; uniform vec3 uFin; uniform float uMode,uMarks; varying vec2 vMk;\n' + WOOD)
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uMask; uniform vec3 uFin; uniform float uMode,uMarks; varying vec2 vMk;\n' + (lam ? WOOD2 : WOOD))
         .replace('#include <color_fragment>', `
           vec3 kc=kWood(vWp); vec4 mk=texture2D(uMask,vMk); float sd=mk.r,fi=mk.g;
           float lum=dot(kc,vec3(.3,.6,.1));
@@ -133,13 +150,13 @@ vec3 kBump(vec3 vp,vec3 n,float h,float s){
           vec3 smo=mix(kc,vec3(lum)*1.05+.02,.12)*1.04;
           vec3 oil=pow(max(kc,0.),vec3(1.3,1.36,1.42))*1.15; oil=mix(oil,vec3(dot(oil,vec3(.3,.6,.1))),.1);
           vec3 fin=uMode<.5?oil:(uMode<1.5?oil*mix(vec3(1.),uFin*2.1,.85):uFin*(uMode>2.5? .9+.16*kn(vWp*vec3(60.,60.,60.)) : .86+.2*kn(vWp*vec3(14.,240.,240.))));
-          diffuseColor.rgb=mix(mix(raw,smo,sd),fin,fi);
+          diffuseColor.rgb=mix(mix(raw,smo,sd),fin,fi); diffuseColor.rgb*=1.-vec3(.8,.88,.95)*mk.b; /* mk.b: scorched by a slow router */
           kH=mix(mark*.9+fuzz*.5,kH*.35,sd)*(1.-fi*.75);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.95,.62,sd),uMode>2.5?.27:uMode>1.5?.5:.26,fi);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=uMode>2.5?fi:0.;')
         .replace('#include <normal_fragment_maps>', 'normal=kBump(-vViewPosition,normal,kH,.0005);');
     };
-    m.customProgramCacheKey = () => 'kpiece';
+    m.customProgramCacheKey = () => (lam ? 'kpiece2' : 'kpiece');
     return m;
   };
 

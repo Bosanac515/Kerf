@@ -12,7 +12,7 @@
     curl = new T.InstancedMesh(cg, new T.MeshStandardMaterial({ roughness: 0.75, side: T.DoubleSide }), NC); curl.frustumCulled = false; curl.receiveShadow = true;
     for (let i = 0; i < NC; i++) { cd.push({ on: false }); curl.setMatrixAt(i, m4.makeScale(0, 0, 0)); curl.setColorAt(i, col.set('#fff')); } K.room.add(curl);
   };
-  const tint = (sp, d) => col.set(K.SPECIES[sp].a).lerp(new T.Color('#fff'), 0.12 + d * 0.12);
+  const tint = (sp, d) => col.set(K.SPECIES[sp] ? K.SPECIES[sp].a : sp).lerp(new T.Color('#fff'), 0.12 + d * 0.12);
   FX.dust = function (sp, x, y, z, n, vx, vy, vz, spread) {
     for (let k = 0; k < n; k++) { const i = di; di = (di + 1) % ND; P[i * 3] = x + rnd(-0.006, 0.006); P[i * 3 + 1] = y; P[i * 3 + 2] = z + rnd(-0.006, 0.006); V[i * 3] = vx + rnd(-spread, spread); V[i * 3 + 1] = vy + rnd(-spread, spread) * 0.7; V[i * 3 + 2] = vz + rnd(-spread, spread); L[i] = rnd(0.7, 2); tint(sp, Math.random()); col.toArray(C, i * 3); }
     pts.geometry.attributes.color.needsUpdate = true;

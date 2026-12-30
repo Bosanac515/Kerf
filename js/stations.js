@@ -42,14 +42,14 @@
   const BLADE = v3(0, 0.885, 0.3), KERF = 0.0032, CHORD = 0.1145;
   S.saw = {
     shadow: 'both', focus: v3(0, 0.95, 0.35), mark: v3(0, 1.35, 0.3), reach: 2.0, fov: 44, cam: v3(-0.22, 1.86, 1.42), look: v3(-0.17, 0.86, 0.22),
-    prompt() { const p = G().piece; return !p ? { text: 'Table saw. Bring it a board.' } : p.isBuild ? { text: 'This is already glued up' } : p.round ? { text: 'This blank belongs on the lathe' } : p.poly ? { text: 'This piece is already shaped' } : { text: 'Use the table saw', ok: true }; },
+    prompt() { const p = G().piece; return !p ? { text: 'Table saw. Bring it a board.' } : p.isBuild ? { text: 'This is already glued up' } : p.round ? { text: 'This blank belongs on the lathe' } : p.poly ? { text: 'This piece is already shaped' } : p.edge || p.burn ? { text: 'Cut boards before you rout or engrave them' } : { text: 'Use the table saw', ok: true }; },
     enter(p) {
       this.p = p; K.scene.add(p.obj); p.obj.scale.setScalar(1); p.obj.rotation.set(0, 0, 0); this.z0 = BLADE.z + CHORD + p.w / 2 + 0.012; this.z1 = BLADE.z - CHORD - p.w / 2 - 0.004; this.z = this.z0; this.L = p.len * 0.6; this.nudge = 0; this.mx = null; this.phase = 'set'; this.m = K.sound.machine('saw'); this.parts = []; if (K.has('laser')) { this.beam = new T.Mesh(new T.PlaneGeometry(0.0034, p.w - 0.004).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: '#ff0400', transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 })); this.beam.userData.noAO = true; this.beam.position.set(0, BLADE.y + p.t + 0.0015, this.z); K.scene.add(this.beam); } this.spin = 0; this.place(); this.ui();
     },
     target() { const q = prodIf('saw'); return q ? q.inches : null; },
     ui() {
       const again = { key: 'F', name: 'Cut again', pick: () => { this.phase = 'set'; if (this.beam) this.beam.visible = true; this.L = this.p.len - 1 * IN; this.goal = this.L; this.mx = K.mouse.x; this.nudge = 0; this.z = this.z0; this.ui(); } };
-      K.ui.tools({ hint: { cut: 'Keep holding until the board is all the way through.', after: 'Clean cut. Take the board, or trim it again.', set: 'Move the mouse to set the length. Scroll for 1/16 inch steps. Hold the button to cut.' }[this.phase], acts: [{ key: 'E', name: this.p.cut ? 'Take the board' : 'Step away', main: this.p.cut, pick: () => G().leave() }, ...(this.phase === 'after' && this.p.len > 4 * IN ? [again] : [])] });
+      K.ui.tools({ hint: { cut: 'Keep holding until the board is all the way through.', after: 'Clean cut. Take the board, or trim it again.', set: 'Move the mouse to set the length. Scroll for 1/16 inch steps. Hold the button to cut.' }[this.phase], acts: [{ key: 'E', name: this.p.cut ? 'Take the board' : 'Step away', main: this.p.cut, pick: () => G().leave() }, ...(this.phase === 'after' && this.p.len > 4 * IN && !K.tut.on ? [again] : [])] });
     },
     place() { const p = this.p; this.x = BLADE.x - KERF / 2 - this.L + p.len / 2; p.obj.position.set(this.x, BLADE.y + p.t / 2 + 0.0006, this.z); K.dyn.sled.position.set(-0.12, 0.9235, this.z + p.w / 2 + 0.016); if (this.beam) this.beam.position.z = this.z; },
     split() {
@@ -60,8 +60,8 @@
       const p = this.p, d = K.dyn; this.spin += dt * 46; d.blade.rotation.x = -this.spin; let load = 0;
       if (this.phase === 'set') {
         const min = 2 * IN, max = p.len - 0.6 * IN; if (this.mx === null) this.mx = K.mouse.x; if (Math.abs(K.mouse.x - this.mx) > 0.0015) { this.mx = K.mouse.x; this.nudge = 0; this.goal = T.MathUtils.lerp(min, max, K.clamp((K.mouse.x + 0.72) / 1.44, 0, 1)); }
-        if (K.wheel) { this.nudge += K.wheel; K.wheel = 0; K.sound.click(); } const g = K.clamp(Math.round(((this.goal ?? this.L) / IN) * 16 + this.nudge) / 16, 2, max / IN) * IN; const was = Math.floor(this.L / IN); this.L = Math.abs(g - this.L) < 0.0004 ? g : K.damp(this.L, g, 14, dt); if (Math.floor(this.L / IN) !== was) K.sound.click();
-        if (K.down) this.z -= 0.24 * dt; else this.z = K.damp(this.z, this.z0, 6, dt); this.place(); if (this.z - p.w / 2 < BLADE.z + CHORD) { this.L = g; this.place(); this.split(); }
+        if (K.wheel) { this.nudge += K.wheel; K.wheel = 0; K.sound.click(); } let g = K.clamp(Math.round(((this.goal ?? this.L) / IN) * 16 + this.nudge) / 16, 2, max / IN) * IN; const tg = K.tut.on && this.target() ? this.target() * IN : 0, off = tg && Math.abs(g - tg) > 0.3 * IN; if (tg && !off) g = tg; const was = Math.floor(this.L / IN); this.L = Math.abs(g - this.L) < 0.0004 ? g : K.damp(this.L, g, 14, dt); if (Math.floor(this.L / IN) !== was) K.sound.click();
+        if (K.down && off) K.tut.wait(); this.set = !off; if (K.down && !off) this.z -= 0.24 * dt; else this.z = K.damp(this.z, this.z0, 6, dt); this.place(); if (this.z - p.w / 2 < BLADE.z + CHORD) { this.L = g; this.place(); this.split(); }
       }
       if (this.phase === 'cut') {
         if (K.down) { this.z -= (K.has('blade') ? 0.23 : 0.115) * dt; load = 1; }
@@ -126,7 +126,7 @@
   const BS = v3(4.3, 1.0205, -3.1);
   S.band = {
     focus: v3(4.3, 1.15, -2.95), mark: v3(4.3, 1.42, -2.75), reach: 1.9, fov: 40, cam: v3(4.4, 1.78, -2.46), look: v3(4.3, 1.02, -3.0),
-    prompt() { const p = G().piece; return !p ? { text: 'Bandsaw. Bring it a short board.' } : p.isBuild ? { text: 'This is already glued up' } : p.round ? { text: 'This blank belongs on the lathe' } : p.poly ? { text: 'This piece is already shaped' } : p.len > 18.1 * IN ? { text: 'Too long to swing here. Cut it under 18 in on the table saw.' } : { text: 'Use the bandsaw', ok: true }; },
+    prompt() { const p = G().piece; return !p ? { text: 'Bandsaw. Bring it a short board.' } : p.isBuild ? { text: 'This is already glued up' } : p.round ? { text: 'This blank belongs on the lathe' } : p.poly ? { text: 'This piece is already shaped' } : p.edge || p.burn ? { text: 'Shape boards before you rout or engrave them' } : p.len > 18.1 * IN ? { text: 'Too long to swing here. Cut it under 18 in on the table saw.' } : { text: 'Use the bandsaw', ok: true }; },
     enter(p) {
       this.p = p; this.g = new T.Group(); K.scene.add(this.g); p.obj.scale.setScalar(1); p.obj.position.set(0, 0, 0); p.obj.rotation.set(0, 0, 0); this.g.add(p.obj); this.m = K.sound.machine('band'); const pr = prodIf('shape'); this.tg = pr ? K.outline(pr) : null; show.start(pr); this.was = null; this.done = false; this.parts = []; this.lenCut = 0;
       const W = 1024, H = Math.round((W * p.w) / p.len); this.px = W / p.len; this.cv = K.canvas(W, H, () => {}); this.tx = K.tex(this.cv, true); this.cx = this.cv.getContext('2d'); const pg = new T.PlaneGeometry(p.len, p.w); pg.rotateX(-PI / 2); this.ov = new T.Mesh(pg, new T.MeshBasicMaterial({ map: this.tx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); this.ov.userData.noAO = true; this.ov.position.y = p.t / 2 + 0.0004; this.g.add(this.ov);
@@ -164,10 +164,10 @@
   };
 
   /* =============== sanding and finishing bench =============== */
-  const FB = v3(5.38, 0.926, -0.3);
+  const FB = v3(5.38, 0.926, -0.3), enough = () => (K.tut.on ? 0.8 : 0.9);
   S.bench = {
     focus: v3(5.35, 1.0, -0.3), mark: v3(5.3, 1.38, -0.3), reach: 1.95, fov: 44, view(p) { return p.len < 0.3 ? { cam: v3(4.95, 1.4, -0.3), look: v3(5.36, 0.94, -0.3) } : p.len < 0.5 ? { cam: v3(4.8, 1.55, -0.3), look: v3(5.36, 0.93, -0.3) } : { cam: v3(4.62, 1.66, -0.3), look: v3(5.4, 0.9, -0.3) }; },
-    prompt() { const p = G().piece; if (!p) return { text: 'Finishing bench. Bring a piece to sand and finish.' }; if (p.fin > 0.95) return { text: 'This piece is finished' }; if (p.isBuild) return { text: 'Finish the piece', ok: true }; const jp = G().job && K.prod(G().job.prod); if (jp && jp.part && p.species === G().job.species && G().partState().made) return { text: 'This is a part. Set it on the joinery bench.' }; if (!p.turned && !p.cut) return { text: p.round ? 'Turn this blank on the lathe first' : 'Cut this board first' }; return { text: p.sand > 0.95 ? 'Finish the piece' : 'Sand the piece', ok: true }; },
+    prompt() { const p = G().piece; if (!p) return { text: 'Finishing bench. Bring a piece to sand and finish.' }; if (p.fin > 0.95) return { text: 'This piece is finished' }; if (p.isBuild) return { text: 'Finish the piece', ok: true }; const jp = G().job && K.prod(G().job.prod); if (jp && jp.part && p.species === G().job.species && G().partState().made) return { text: 'This is a part. Set it on the joinery bench.' }; if (!p.turned && !p.cut && !p.edge && !p.burn && !p.lam) return { text: p.round ? 'Turn this blank on the lathe first' : 'Cut this board first' }; const b4 = jp && (jp.edge || jp.words || jp.thick) && G().before('bench'); if (b4) return { text: `First: ${b4.charAt(0).toLowerCase() + b4.slice(1)}` }; return { text: p.sand > 0.95 ? 'Finish the piece' : 'Sand the piece', ok: true }; },
     enter(p) {
       this.p = p; K.scene.add(p.obj); p.obj.scale.setScalar(1); p.obj.visible = true; this.h = p.half; this.y = p.round ? FB.y + 0.03 + this.h : FB.y + p.t / 2 + 0.001; p.obj.position.set(FB.x, this.y, FB.z); p.obj.rotation.set(0, -PI / 2, 0); if (p.round) p.obj.rotation.order = 'YXZ'; K.dyn.cradle.visible = p.round; K.dyn.cradle.scale.x = Math.min(1, p.len / 0.42); this.last = null; this.sp = v3(FB.x, this.y + 0.1, FB.z); this.tm = 0; this.m = null; this.tool = p.sand > 0.95 ? this.jobFinish() : 'sand'; this.roll = 0; this.open(); this.ui();
     },
@@ -195,10 +195,10 @@
         this.last = on ? [lx, lz] : null;
       }
       this.m && this.m.load(load); this.tm -= dt; if (this.tm <= 0) {
-        this.tm = 0.12; if (p.sand < 0.95) { p.sand = p.coverage(0); if (p.sand > 0.93) { p.sand = 1; p.fill(0); K.ui.toast('Smooth. Now pick a finish.'); K.sound.knock(); if (p.fin < 0.02) this.pick(this.jobFinish()); G().changed(); } }
-        else if (this.tool !== 'sand' && p.fin < 0.95) { p.fin = p.coverage(1); if (p.fin > 0.93) { p.fin = 1; p.fill(1); K.ui.toast('Look at that grain.'); K.sound.cash(); this.ui(); G().changed(); } else if (p.fin > 0.02 && !this.locked) { this.locked = true; this.ui(); } }
+        this.tm = 0.12; if (p.sand < 0.95) { p.sand = Math.min(0.94, p.coverage(0)); if (p.sand > enough()) { p.sand = 1; p.fill(0); K.ui.toast('Smooth. Now pick a finish.'); K.sound.knock(); if (p.fin < 0.02) this.pick(this.jobFinish()); G().changed(); } }
+        else if (this.tool !== 'sand' && p.fin < 0.95) { p.fin = Math.min(0.94, p.coverage(1)); if (p.fin > enough()) { p.fin = 1; p.fill(1); K.ui.toast('Look at that grain.'); K.sound.cash(); this.ui(); G().changed(); } else if (p.fin > 0.02 && !this.locked) { this.locked = true; this.ui(); } }
       }
-      const pc = (this.tool === 'sand' ? Math.min(1, p.sand / 0.93) : Math.min(1, p.fin / 0.93)) * 100; K.ui.tape.show({ mode: 'pct', value: pc, target: null, text: Math.round(pc) + '%', label: this.tool === 'sand' ? 'sanded' : 'finished' });
+      const pc = (this.tool === 'sand' ? Math.min(1, p.sand / enough()) : Math.min(1, p.fin / enough())) * 100; K.ui.tape.show({ mode: 'pct', value: pc, target: null, text: Math.round(pc) + '%', label: this.tool === 'sand' ? 'sanded' : 'finished' });
     },
     leave() { this.m && this.m.stop(); this.m = null; this.locked = false; const d = K.dyn; d.sander.visible = d.block.visible = d.brush.visible = d.cradle.visible = false; this.p.obj.rotation.order = 'XYZ'; },
   };

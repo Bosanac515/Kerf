@@ -13,7 +13,7 @@
   const none = { load() {}, stop() {} };
   /* a running machine: hum plus the noise it makes when it bites */
   S.machine = function (kind) {
-    if (!ac) return none; const c = { saw: [118, 2600, 1.2, 0.055], band: [92, 1700, 0.9, 0.04], lathe: [74, 900, 0.8, 0.045], sander: [150, 3400, 0.7, 0.035] }[kind], t = ac.currentTime;
+    if (!ac) return none; const c = { saw: [118, 2600, 1.2, 0.055], band: [92, 1700, 0.9, 0.04], lathe: [74, 900, 0.8, 0.045], sander: [150, 3400, 0.7, 0.035], planer: [96, 2100, 0.7, 0.06], router: [232, 3900, 1.3, 0.035], laser: [58, 5600, 2.2, 0.016] }[kind], t = ac.currentTime;
     const o = [1, 2.01, 3.02].map((m, i) => { const x = ac.createOscillator(), g = ac.createGain(); x.type = i ? 'triangle' : 'sawtooth'; x.frequency.setValueAtTime(c[0] * m * 0.2, t); x.frequency.exponentialRampToValueAtTime(c[0] * m, t + 0.8); g.gain.value = 0; g.gain.setTargetAtTime(c[3] / (i + 1), t, 0.3); const l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 700; x.connect(l); l.connect(g); g.connect(master); x.start(); return { x, g, f: c[0] * m }; });
     const air = src('bandpass', c[1] * 0.5, 0.5), cut = src('bandpass', c[1], c[2]), scr = src('highpass', 4200, 0.4); air.g.gain.setTargetAtTime(0.018, t, 0.4);
     return {

@@ -53,9 +53,9 @@
   /* ---------- fingers on the 3D view ---------- */
   const fingers = new Map(); let stick = null, pinch = 0, engage = 0;
   // machines where you drag to aim and press a separate button to work
-  const aiming = () => { if (g.mode !== 'station') return false; const s = g.station; return s === K.stations.saw ? s.phase !== 'after' : s === K.stations.joint && s.mode !== 'glue' && !s.ready; };
+  const aiming = () => { if (g.mode !== 'station') return false; const s = g.station; if (s.aim) return s.aim(); return s === K.stations.saw ? s.phase !== 'after' : s === K.stations.joint && s.mode !== 'glue' && !s.ready; };
   // the point being worked sits a little above the fingertip, so the finger doesn't hide it
-  const lift = () => { const s = g.station; return s === K.stations.lathe ? 46 : s === K.stations.band ? 36 : s === K.stations.bench ? 30 : 0; };
+  const lift = () => { const s = g.station; return s === K.stations.lathe ? 46 : s === K.stations.band ? 36 : s === K.stations.bench ? 30 : s === K.stations.laser && s.tool === 'draw' ? 26 : 0; };
   const pointAt = (e) => { const flip = g.run && g.run.rule.id === 'mirror' ? -1 : 1; K.mouse.set(((e.clientX / innerWidth) * 2 - 1) * flip, -((e.clientY - lift()) / innerHeight) * 2 + 1); };
   function setStick(dx, dy) {
     const R = 52, d = Math.hypot(dx, dy), k = d > R ? R / d : 1, x = (dx * k) / R, y = (dy * k) / R, dead = d < 7;
@@ -88,13 +88,13 @@
   addEventListener('orientationchange', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
 
   // Android can fill the screen and turn itself; iPhones can't, so they get the turn-sideways note
-  if (phone) for (const id of ['go', 'today', 'friend']) $(id).addEventListener('click', () => { const full = document.documentElement.requestFullscreen; if (full) full.call(document.documentElement).then(() => screen.orientation.lock('landscape')).catch(() => {}); });
+  if (phone) for (const id of ['go', 'learn', 'today', 'friend']) $(id).addEventListener('click', () => { const full = document.documentElement.requestFullscreen; if (full) full.call(document.documentElement).then(() => screen.orientation.lock('landscape')).catch(() => {}); });
 
   /* ---------- show what fits the moment ---------- */
   let was = '';
   (function sync() {
     requestAnimationFrame(sync); const s = g.mode === 'station' ? g.station : null, aim = aiming(), now = g.mode + (s ? [s.mode, s.ready, aim].join() : '');
-    if (now !== was) { if (was.split(/station/)[0] !== now.split(/station/)[0] || !aim) letGo(); was = now; stickEl.hidden = g.mode !== 'walk'; holdBtn.hidden = !aim; body.classList.toggle('aiming', aim); K.tapeReserve = aim ? 104 : 0; if (aim) holdBtn.textContent = s === K.stations.saw ? 'Cut' : s.mode === 'drill' ? 'Drill' : 'Saw'; if (g.mode !== 'walk') $('ticket').classList.remove('open'); }
-    const n = !(s === K.stations.saw && s.phase === 'set'); if (nudge.hidden !== n) nudge.hidden = n;
+    if (now !== was) { if (was.split(/station/)[0] !== now.split(/station/)[0] || !aim) letGo(); was = now; stickEl.hidden = g.mode !== 'walk'; holdBtn.hidden = !aim; body.classList.toggle('aiming', aim); K.tapeReserve = aim ? 104 : 0; if (aim) holdBtn.textContent = s.holdName || (s === K.stations.saw ? 'Cut' : s.mode === 'drill' ? 'Drill' : 'Saw'); if (g.mode !== 'walk') $('ticket').classList.remove('open'); }
+    const n = !((s === K.stations.saw && s.phase === 'set') || (s && s.sizes && s.sizes())) || K.how.on; if (nudge.hidden !== n) nudge.hidden = n;
   })();
 })();

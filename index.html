@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Kerf woodshop</title>
-<meta name="claude:search" content="Kerf is a first-person 3D woodworking shop game for desktop, with touch controls for phones. The player takes jobs from a board, picks lumber, cuts it on a table saw or bandsaw, turns it on a lathe, sands and finishes it, and delivers it for pay. A campaign book has twelve historic objects to remake, a walk-in gallery keeps every finished piece, and a new daily challenge goes up every day. Furniture projects add drilling, dovetails and glue-up, and any piece can be printed as a plan. It shows a sunlit workshop with green machines, a yellow tape measure and a neon night mode. A woodworking or carpentry simulator.">
+<meta name="claude:search" content="Kerf is a first-person 3D woodworking shop game for desktop, with touch controls for phones. The player takes jobs from a board, picks lumber, cuts it on a table saw or bandsaw, turns it on a lathe, sands and finishes it, and delivers it for pay. A glue-up bench, planer, router and laser engraver make striped boards, thinner boards, shaped edges and engraved signs. A guided first job teaches the controls. A campaign book has twelve historic objects to remake, a walk-in gallery keeps every finished piece, and a new daily challenge goes up every day. Furniture projects add drilling, dovetails and glue-up, and any piece can be printed as a plan. It shows a sunlit workshop with green machines, a yellow tape measure and a neon night mode. A woodworking or carpentry simulator.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Your own 3D woodworking shop in the browser. Take jobs, cut, turn and finish real designs, and try a new challenge every day.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23174a3c'/%3E%3Cpath d='M9 6h5v8l6-8h6l-7 9 7 11h-6l-6-9v9H9z' fill='%23f6f3ea'/%3E%3Cpath d='M4 17.2l24-2.4' stroke='%23ffc61a' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=2612300431">
+<link rel="stylesheet" href="css/style.css?v=2612300837">
 </head>
 <body>
 <canvas id="view" tabindex="-1" aria-label="The 3D workshop"></canvas>
@@ -17,7 +17,7 @@
   <h1 aria-label="Kerf"><span class="a" aria-hidden="true">Kerf</span><span class="b" aria-hidden="true">Kerf</span></h1>
   <p class="def"><b>Kerf:</b> the slot a saw leaves in the wood.</p>
   <p class="lede">Your own woodworking shop. Take a job, pick a board, make some sawdust.</p>
-  <div class="starts"><button id="go" type="button">Open the shop</button><button id="today" type="button">Today’s challenge</button></div>
+  <div class="starts"><button id="go" type="button">Open the shop</button><button id="learn" type="button">Show me how to play</button><button id="today" type="button">Today’s challenge</button></div>
   <button id="friend" type="button" hidden></button>
   <p id="load">Sweeping the floor and warming up the machines</p>
   <dl><dt>W A S D</dt><dd>Walk</dd><dt>Mouse</dt><dd>Look</dd><dt>E</dt><dd>Use a machine</dd><dt>Hold button</dt><dd>Cut, turn, sand</dd></dl>
@@ -34,35 +34,39 @@
   <i id="dot"></i>
   <div id="prompt" hidden></div>
   <div id="edge" hidden></div>
+  <aside id="coach" hidden aria-live="polite"></aside>
   <div id="station" hidden><div id="tools"></div><p id="hint"></p><div id="acts"></div></div>
   <canvas id="tape" aria-hidden="true"></canvas>
 </div>
+<div id="how" hidden role="dialog" aria-modal="true"></div>
 <div id="fade"></div>
 <div id="toast" role="status"></div>
 <div id="panel" hidden role="dialog" aria-modal="true"><div id="card"></div></div>
 
 <div id="print" aria-hidden="true"></div>
 
-<script src="js/config.js?v=2612300431"></script>
-<script src="js/three.bundle.js?v=2612300431"></script>
-<script src="js/materials.js?v=2612300431"></script>
-<script src="js/shop.js?v=2612300431"></script>
-<script src="js/engine.js?v=2612300431"></script>
-<script src="js/audio.js?v=2612300431"></script>
-<script src="js/daily-core.js?v=2612300431"></script>
-<script src="js/piece.js?v=2612300431"></script>
-<script src="js/projects.js?v=2612300431"></script>
-<script src="js/campaign.js?v=2612300431"></script>
-<script src="js/gallery.js?v=2612300431"></script>
-<script src="js/fx.js?v=2612300431"></script>
-<script src="js/ui.js?v=2612300431"></script>
-<script src="js/extras.js?v=2612300431"></script>
-<script src="js/plans.js?v=2612300431"></script>
-<script src="js/stations.js?v=2612300431"></script>
-<script src="js/joinery.js?v=2612300431"></script>
-<script src="js/game.js?v=2612300431"></script>
-<script src="js/daily.js?v=2612300431"></script>
-<script src="js/touch.js?v=2612300431"></script>
+<script src="js/config.js?v=2612300837"></script>
+<script src="js/three.bundle.js?v=2612300837"></script>
+<script src="js/materials.js?v=2612300837"></script>
+<script src="js/shop.js?v=2612300837"></script>
+<script src="js/engine.js?v=2612300837"></script>
+<script src="js/audio.js?v=2612300837"></script>
+<script src="js/daily-core.js?v=2612300837"></script>
+<script src="js/piece.js?v=2612300837"></script>
+<script src="js/projects.js?v=2612300837"></script>
+<script src="js/campaign.js?v=2612300837"></script>
+<script src="js/gallery.js?v=2612300837"></script>
+<script src="js/fx.js?v=2612300837"></script>
+<script src="js/ui.js?v=2612300837"></script>
+<script src="js/extras.js?v=2612300837"></script>
+<script src="js/plans.js?v=2612300837"></script>
+<script src="js/stations.js?v=2612300837"></script>
+<script src="js/joinery.js?v=2612300837"></script>
+<script src="js/machines.js?v=2612300837"></script>
+<script src="js/learn.js?v=2612300837"></script>
+<script src="js/game.js?v=2612300837"></script>
+<script src="js/daily.js?v=2612300837"></script>
+<script src="js/touch.js?v=2612300837"></script>
 <script>K.boot();</script>
 </body>
 </html>

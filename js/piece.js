@@ -8,24 +8,27 @@
   const COS = TH.map(Math.cos), SIN = TH.map(Math.sin), FLAT = TH.map(flat), FLAT0 = TH.map((t) => flat(t - 0.04)), FLAT2 = TH.map((t) => flat(t + 0.04));
 
   class Piece {
-    constructor(form, species) {
-      this.form = form; this.species = species; this.seed = K.newSeed(); this.finish = null; this.sand = 0; this.fin = 0; this.turned = false; this.cut = false; this.cost = 0;
+    constructor(form, species, lam) {
+      this.lam = lam || null; this.edge = null; this.burn = null; this.form = form; this.species = species; this.seed = K.newSeed(); this.finish = null; this.sand = 0; this.fin = 0; this.turned = false; this.cut = false; this.cost = 0;
       if (form === 'blank') { this.len = 18 * IN; this.S = 1.625 * IN; this.R = new Float32Array(N + 1).fill(this.S * 1.4143); this.seed[1] = 0.05; this.seed[2] = 0.02; }
       else { this.len = (form === 'short' ? 16 : 28) * IN; this.w = (form === 'strip' ? 5 : 10) * IN; this.t = (form === 'strip' ? 0.75 : 1.25) * IN; this.cx = 0; this.poly = null; }
       this.maskData = new Uint8Array(MW * MH * 4); this.mask = new T.DataTexture(this.maskData, MW, MH, T.RGBAFormat); this.mask.magFilter = this.mask.minFilter = T.LinearFilter; this.mask.wrapT = form === 'blank' ? T.RepeatWrapping : T.ClampToEdgeWrapping; this.mask.needsUpdate = true;
-      this.mat = K.pieceMat(species, this.mask, form === 'blank' ? 1 : 0);
+      this.mat = K.pieceMat(species, this.mask, form === 'blank' ? 1 : 0, this.lam);
       this.obj = new T.Mesh(new T.BufferGeometry(), this.mat); this.obj.castShadow = this.obj.receiveShadow = true;
       this.build();
     }
     get round() { return this.form === 'blank'; }
     get half() { return this.round ? Math.max(...this.R.map((r) => Math.min(r, this.S))) : this.t / 2; }
     build() {
-      const old = this.obj.geometry;
+      const old = this.obj.geometry; if (this.lam) this.mat.userData.u.uSd.value.fromArray(this.seed);
       if (this.round) this.obj.geometry = this.latheGeo();
+      else if (this.edge) this.obj.geometry = K.edgeGeo(this, this.edge.type).geo;
       else if (this.poly) this.obj.geometry = this.polyGeo();
       else this.obj.geometry = this.boardGeo(this.len, this.cx);
-      old.dispose(); this.inside = null; if (this.mark) this.setMark(this.mark);
+      old.dispose(); this.inside = null; if (this.mark) this.setMark(this.mark); if (this.burn) this.setBurn(this.burn);
     }
+    // words, pictures and lines from the laser
+    setBurn(b) { if (this.burnMesh) { const m = this.burnMesh; m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); this.burnMesh = null; } this.burn = b; if (b) { this.burnMesh = K.burnMesh(this, b); this.obj.add(this.burnMesh); } }
     // burn the maker's mark into the surface
     setMark(t) { if (this.markMesh) { this.markMesh.removeFromParent(); this.markMesh.geometry.dispose(); this.markMesh = null; } this.mark = t; if (t) { this.markMesh = K.markMesh(this, t); this.obj.add(this.markMesh); } }
     // give any board-shaped geometry its grain coordinates and mask coordinates
@@ -76,7 +79,7 @@
     rub(u, v, ru, rv, ch, amt) {
       const d = this.maskData; const i0 = Math.floor((u - ru) * MW), i1 = Math.ceil((u + ru) * MW), j0 = Math.floor((v - rv) * MH), j1 = Math.ceil((v + rv) * MH);
       for (let j = j0; j <= j1; j++) { let jj = j; if (this.round) jj = ((j % MH) + MH) % MH; else if (j < 0 || j >= MH) continue;
-        for (let i = Math.max(0, i0); i <= Math.min(MW - 1, i1); i++) { const q = ((i + 0.5) / MW - u) / ru, w = ((j + 0.5) / MH - v) / rv, r = q * q + w * w; if (r > 1) continue; const k = (jj * MW + i) * 4 + ch; d[k] = Math.min(255, d[k] + amt * (1 - r * 0.7)); } }
+        for (let i = Math.max(0, i0); i <= Math.min(MW - 1, i1); i++) { const q = ((i + 0.5) / MW - u) / ru, w = ((j + 0.5) / MH - v) / rv, r = q * q + w * w; if (r > 1) continue; const k = (jj * MW + i) * 4 + ch; d[k] = Math.min(255, d[k] + amt * (1 - r * 0.7)); if (ch === 0 && d[k + 2] > 70) d[k + 2] = Math.max(70, d[k + 2] - amt * 0.5); } }
       this.mask.needsUpdate = true;
     }
     fill(ch, val = 255) { for (let i = ch; i < this.maskData.length; i += 4) this.maskData[i] = val; this.mask.needsUpdate = true; }
@@ -85,12 +88,12 @@
       let n = 0, s = 0; for (let i = 0; i < MW * MH; i++) if (this.inside[i]) { n++; s += Math.min(1, this.maskData[i * 4 + ch] / 215); } return s / n;
     }
     setFinish(id) { const f = K.FINISHES[id]; this.finish = id; const u = this.mat.userData.u; u.uFin.value.set(f.color); u.uMode.value = f.mode; }
-    toJSON() { const r = (x) => Math.round(x * 1e5) / 1e5; return { form: this.form, species: this.species, seed: this.seed.map(r), len: r(this.len), cx: this.cx, poly: this.poly && this.poly.map((p) => p.map(r)), R: this.R && Array.from(this.R, r), finish: this.finish, sand: this.sand, fin: this.fin, turned: this.turned, cut: this.cut, cost: this.cost, mark: this.mark || undefined, w: this.w && r(this.w) }; }
+    toJSON() { const r = (x) => Math.round(x * 1e5) / 1e5; return { form: this.form, species: this.species, seed: this.seed.map(r), len: r(this.len), cx: this.cx, poly: this.poly && this.poly.map((p) => p.map(r)), R: this.R && Array.from(this.R, r), finish: this.finish, sand: this.sand, fin: this.fin, turned: this.turned, cut: this.cut, cost: this.cost, mark: this.mark || undefined, w: this.w && r(this.w), t: this.t && r(this.t), lam: this.lam || undefined, edge: this.edge || undefined, burn: this.burn || undefined }; }
     static from(j) {
-      const p = new Piece(j.form, j.species); p.seed = j.seed; p.len = j.len; p.cx = j.cx; p.poly = j.poly; if (j.R) p.R = Float32Array.from(j.R); p.turned = j.turned; p.cut = j.cut; p.cost = j.cost || 0; if (j.w) p.w = j.w; p.sand = j.sand; p.fin = j.fin; p.build();
-      if (j.sand > 0.5) p.fill(0); if (j.finish) p.setFinish(j.finish); if (j.fin > 0.5) p.fill(1); if (j.mark) p.setMark(j.mark); return p;
+      const p = new Piece(j.form, j.species, j.lam); p.seed = j.seed; p.len = j.len; p.cx = j.cx; p.poly = j.poly; if (j.R) p.R = Float32Array.from(j.R); p.turned = j.turned; p.cut = j.cut; p.cost = j.cost || 0; if (j.w) p.w = j.w; if (j.t) p.t = j.t; if (j.edge) p.edge = { ...j.edge }; if (j.burn && !p.round) p.burn = j.burn; p.sand = j.sand; p.fin = j.fin; p.build();
+      if (j.edge) K.scorch(p); if (j.sand > 0.5) p.fill(0); if (j.finish) p.setFinish(j.finish); if (j.fin > 0.5) p.fill(1); if (j.mark) p.setMark(j.mark); return p;
     }
-    dispose() { if (this.markMesh) this.markMesh.geometry.dispose(); this.obj.removeFromParent(); this.obj.geometry.dispose(); this.mat.dispose(); this.mask.dispose(); }
+    dispose() { this.setBurn(null); if (this.markMesh) this.markMesh.geometry.dispose(); this.obj.removeFromParent(); this.obj.geometry.dispose(); this.mat.dispose(); this.mask.dispose(); }
   }
   K.Piece = Piece;
 
@@ -103,6 +106,14 @@
     { id: 'bread', kind: 'saw', name: 'Bread board', inches: 11.5, pay: 34 },
     { id: 'shelf', kind: 'saw', name: 'Wall shelf', inches: 22.5, pay: 30 },
     { id: 'sign', kind: 'saw', name: 'Sign blank', inches: 19.75, pay: 30 },
+    // these use the newer machines. lam: glued-up pattern. thick: planed to this. edge: router shape. words: engraved, chosen per customer
+    { id: 'ledge', kind: 'saw', name: 'Picture ledge', inches: 20, pay: 44, jobs: 1, thick: 0.75, edge: 'cove' },
+    { id: 'tray', kind: 'shape', name: 'Serving tray', pay: 62, jobs: 1, edge: 'round', pts: [[7.3, 0], [6.9, 2.4], [5.2, 3.8], [0, 4.0], [-5.2, 3.8], [-6.9, 2.4], [-7.3, 0], [-6.9, -2.4], [-5.2, -3.8], [0, -4.0], [5.2, -3.8], [6.9, -2.4]] },
+    { id: 'shopsign', kind: 'saw', name: 'Hanging sign', inches: 22, pay: 68, jobs: 1, edge: 'chamfer', words: true },
+    { id: 'plaque', kind: 'shape', name: 'Name plaque', pay: 66, jobs: 2, edge: 'ogee', words: true, pts: [[7.2, 0], [6.3, 1.0], [6.6, 2.4], [5.2, 3.2], [2.6, 2.9], [0, 3.7], [-2.6, 2.9], [-5.2, 3.2], [-6.6, 2.4], [-6.3, 1.0], [-7.2, 0], [-6.3, -1.0], [-6.6, -2.4], [-5.2, -3.2], [-2.6, -2.9], [0, -3.7], [2.6, -2.9], [5.2, -3.2], [6.6, -2.4], [6.3, -1.0]] },
+    { id: 'striped', kind: 'saw', name: 'Striped cutting board', inches: 15, pay: 74, jobs: 1, lam: 'stripe', thick: 1, edge: 'round' },
+    { id: 'inlaid', kind: 'saw', name: 'Cheese board', inches: 12, pay: 78, jobs: 2, lam: 'inlay', thick: 0.875, edge: 'chamfer' },
+    { id: 'chess', kind: 'saw', name: 'Chessboard', inches: 10, pay: 96, jobs: 3, lam: 'check', thick: 1, edge: 'ogee' },
     { id: 'candle', kind: 'turn', name: 'Candlestick', pay: 42, prof: [[0, 1.5], [1, 1.5], [1.4, 1.05], [2.1, 1.35], [3, 0.62], [5, 0.52], [9, 0.78], [12, 0.52], [13, 0.92], [13.9, 0.55], [14.8, 1.2], [16, 1.32], [18, 1.25]] },
     { id: 'pin', kind: 'turn', name: 'Rolling pin', pay: 40, prof: [[0, 0.45], [0.6, 0.6], [2.4, 0.55], [2.9, 0.45], [3.3, 1.38], [3.8, 1.5], [14.2, 1.5], [14.7, 1.38], [15.1, 0.45], [15.6, 0.55], [17.4, 0.6], [18, 0.45]] },
     { id: 'leg', kind: 'turn', name: 'Table leg', pay: 28, prof: [[0, 1.55], [4, 1.55], [4.5, 1.05], [5.2, 1.42], [5.9, 1.0], [6.6, 1.3], [9, 1.25], [15, 0.75], [15.6, 1.05], [16.2, 0.7], [17.2, 1.0], [18, 0.8]] },
@@ -126,16 +137,20 @@
     ['Hana', 'We open the bakery on Friday!'], ['Mr. Delgado', 'The last one was plastic. Never again.'], ['Priya', 'My kitchen is very blue, if that helps.'], ['Otis', 'My dog ate the old one.'], ['Marguerite', 'I will notice if it\u2019s crooked.'],
     ['Sam', 'Show me that grain.'], ['Bea', 'For the cabin. It gets a lot of use.'], ['Nils', 'I tried to make it myself. We won\u2019t discuss it.'],
   ];
+  const WORDS = { shopsign: ['Fresh bread', 'Open late', 'Honey for sale', 'The Rusty Nail', 'Beware of dog', 'Bait and coffee', 'Gone fishing', 'Piano lessons'], plaque: ['Welcome', 'Bea\u2019s cabin', 'Number 42', 'The Okafors', 'Theo\u2019s room', 'Home', 'Rosa\u2019s kitchen'] };
   let lastPeople = [];
-  K.payFor = (prod, species) => Math.round(prod.pay + K.price(species, K.stockFor(prod)) * 1.6); // your time, plus wood with a fair markup
+  K.payFor = (prod, species, woods) => Math.round(prod.pay + (prod.lam && woods ? K.lamPrice(woods) : K.price(species, K.stockFor(prod))) * 1.6); // your time, plus wood with a fair markup
   K.makeJob = function (woods, avoid = [], kind) {
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     const sp = woods;
-    let pool = K.PRODUCTS.filter((p) => !avoid.includes(p.id) && (!kind || p.kind === kind)); const prod = pick(pool);
-    const species = Math.random() < 0.5 ? sp[sp.length - 1] : pick(sp);
-    const finish = Math.random() < 0.55 ? 'oil' : pick(['stain', 'red', 'blue', 'green']);
+    let pool = K.PRODUCTS.filter((p) => !avoid.includes(p.id) && (p.jobs || 0) <= K.game.done && (!kind || (kind === 'new' ? p.jobs : p.kind === kind))); const prod = pick(pool);
+    let species = Math.random() < 0.5 ? sp[sp.length - 1] : pick(sp), two;
+    // a pattern needs one pale and one dark wood, or it wouldn't show
+    if (prod.lam) { const all = Object.keys(K.SPECIES), pale = all.filter((k) => ['pine', 'maple', 'oak', 'zebra'].includes(k) && sp.includes(k)), dark = all.filter((k) => ['cherry', 'walnut', 'padauk', 'purple', 'bog'].includes(k) && sp.includes(k)); two = [pick(pale), dark.length ? pick(dark) : 'cherry']; species = two[0]; }
+    const finish = prod.lam || Math.random() < 0.55 ? 'oil' : pick(prod.words ? ['red', 'blue'] : ['stain', 'red', 'blue', 'green']);
+    if (prod.words) { const pale = sp.filter((k) => ['pine', 'maple', 'cherry', 'oak'].includes(k)); species = pick(pale.length ? pale : ['pine']); } // burned letters need pale wood to stand out
     let who; do who = pick(PEOPLE); while (lastPeople.includes(who[0])); lastPeople = [...lastPeople, who[0]].slice(-6);
-    return { prod: prod.id, species, finish, who: who[0], note: who[1], pay: K.payFor(prod, species) };
+    return { prod: prod.id, species, finish, who: who[0], note: who[1], pay: K.payFor(prod, species, two), ...(two && { woods: two }), ...(prod.words && { words: pick(WORDS[prod.id]) }) };
   };
   K.prod = (id) => K.PRODUCTS.find((p) => p.id === id) || K.QUESTS.find((p) => p.id === id) || DC.ITEMS.find((p) => p.id === id) || K.PARTS[id] || (K.friend && K.friend.id === id ? K.friend : null);
   // how the drawing is shown while you work: always, only at first, or never
@@ -145,8 +160,9 @@
 
   // a perfect example of the job, used for the ticket pictures
   K.samplePiece = function (job) {
-    const pr = K.prod(job.prod), p = new Piece(K.stockFor(pr), job.species);
+    const pr = K.prod(job.prod), p = new Piece(K.stockFor(pr), job.species, pr.lam && { p: pr.lam, w: job.woods || ['maple', 'walnut'], q: 1 });
     if (pr.kind === 'saw') { p.len = pr.inches * IN; } if (pr.kind === 'shape') p.poly = K.outline(pr); if (pr.kind === 'turn') { p.R = K.profile(pr); p.len = (pr.len || 18) * IN; }
+    if (pr.thick) p.t = pr.thick * IN; if (pr.edge) p.edge = { type: pr.edge, to: 1, q: 1, m: '' }; if (pr.words) p.burn = { l: [K.wordItem(p, job.words || 'Welcome')] };
     p.build(); p.fill(0); p.setFinish(job.finish); p.fill(1); return p;
   };
 
@@ -158,6 +174,22 @@
     const P = piece.poly; if (!P) return { q: 0, text: 'Not shaped' };
     const e = Math.max(DC.gap(P, K.outline(pr, 300)), DC.gap(K.outline(pr, 160), P)) * 1000; return { q: K.clamp(1 - Math.max(0, e - 0.6 * ease) / (10 * ease), 0, 1), text: `${e.toFixed(1)} mm off the line` };
   };
+  // the jobs beyond the outline: thickness, edge, engraving and glue-up, each 0 to 1
+  K.extras = function (p, job) {
+    const pr = K.prod(job.prod), out = [];
+    if (pr.lam) { const q = p.lam ? p.lam.q : 0; out.push({ name: 'Glue-up', q, text: q > 0.93 ? 'Tight' : q > 0.7 ? 'Good' : 'Small gaps' }); }
+    if (pr.thick) { const e = p.t / IN - pr.thick; out.push({ name: 'Thickness', q: K.clamp(1 - Math.max(0, Math.abs(e) - 0.035) / 0.4, 0, 1), text: Math.abs(e) < 0.035 ? 'Dead on' : `${K.frac(Math.abs(e))} in ${e > 0 ? 'thick' : 'thin'}` }); }
+    if (pr.edge) { const e = p.edge, right = e && e.type === pr.edge, q = e ? e.q * (right ? 1 : 0.5) : 0; out.push({ name: 'Edge', q, text: !e ? 'Left square' : !right ? 'Not the shape they asked for' : q > 0.93 ? 'Clean' : e.slow > e.fast ? 'Scorched' : 'Chipped' }); }
+    if (pr.words) { const w = p.burn && p.burn.l.find((i) => i.k === 't' && i.s === job.words), d = w ? Math.hypot(w.x, w.z) : 9; out.push({ name: 'Engraving', q: K.clamp(1 - Math.max(0, d - 0.25) / 4, 0, 1), text: !w ? 'Missing' : d < 0.25 ? 'Centered' : `${K.frac(d)} in off center` }); }
+    return out;
+  };
+  K.fitAll = function (p, job) { const f = K.fit(p, job), x = K.extras(p, job); return x.length ? { q: (f.q * 2 + x.reduce((a, b) => a + b.q, 0)) / (2 + x.length), text: f.text, base: f, extras: x } : { ...f, base: f, extras: x }; };
+  // striped boards: where the seams fall across a 10 inch board, and what they cost
+  K.LAMS = { stripe: { name: 'Stripes', say: 'stripes', cuts: [-3.75, -2.5, -1.25, 0, 1.25, 2.5, 3.75] }, inlay: { name: 'Thin lines', say: 'thin lines', cuts: [-2.45, -2.05, -1.05, -0.65, 0.65, 1.05, 2.05, 2.45] }, check: { name: 'Checkerboard', say: 'a checkerboard', cuts: [-3.75, -2.5, -1.25, 0, 1.25, 2.5, 3.75] } };
+  K.lamCuts = (p) => (K.LAMS[p] || K.LAMS.stripe).cuts;
+  K.lamPrice = (w) => Math.round((K.price(w[0], 'long') + K.price(w[1], 'long')) / 2);
+  // what to call the wood in a piece, a job or a saved record
+  K.woodName = (o) => { const w = o.woods || (o.lam && o.lam.w); return w ? `${K.SPECIES[w[0]].name} and ${K.SPECIES[w[1]].name.toLowerCase()}` : K.SPECIES[o.species].name; };
   const F = { 1: '1/16', 2: '1/8', 3: '3/16', 4: '1/4', 5: '5/16', 6: '3/8', 7: '7/16', 8: '1/2', 9: '9/16', 10: '5/8', 11: '11/16', 12: '3/4', 13: '13/16', 14: '7/8', 15: '15/16' };
   K.frac = (v) => { let s = Math.round(v * 16), w = Math.floor(s / 16), r = s % 16; return r ? (w ? w + ' ' : '') + F[r] : String(w); };
 })();

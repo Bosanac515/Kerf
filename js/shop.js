@@ -127,7 +127,7 @@
 
   // merge everything built so far, one mesh per material
   function flush(each) { for (const [mat, list] of buckets) each(T.mergeGeometries(list, false), mat); buckets.clear(); }
-  K.build = { at, put, box, bd, cyl, tor, sph, lathe, ext, flush };
+  K.build = { at, put, box, bd, cyl, tor, sph, lathe, ext, flush, blob, clamp, can, jar };
 
   /* ---------- the shop ---------- */
   K.buildShop = function (scene) {
@@ -383,6 +383,8 @@
     { const p = [], n = 18; for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI, b = ((i + 0.75) / n) * 2 * PI; p.push([Math.cos(a) * 0.3 - 0.9, Math.sin(a) * 0.3], [Math.cos(b) * 0.25 - 0.9, Math.sin(b) * 0.25]); } tube(p, M.neonB, 0.011, true); const q = []; for (let i = 0; i < 16; i++) q.push([Math.cos((i / 16) * 2 * PI) * 0.07 - 0.9, Math.sin((i / 16) * 2 * PI) * 0.07]); tube(q, M.neonB, 0.009, true); }
     at(0.65, 3.02, -HZ + 0.045, 0, () => box(M.black, 2.85, 0.76, 0.05, 0, 0, 0, 0, 0, 0, 0.02));
 
+    K.buildMachines(dyn, add); // machines.js: glue-up bench, planer, router and laser
+
     /* ---------- merge ---------- */
     flush((g, mat) => {
       const m = new T.Mesh(g, mat), flat = mat === M.blob || mat === M.dust; m.castShadow = !flat && mat !== M.bulb && mat !== M.shadeIn; m.receiveShadow = true;
@@ -444,7 +446,7 @@
         fragmentShader: 'uniform float uK; varying float vA; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(vec3(1.,.8,.5)*vA*uK*(1.-smoothstep(.1,.5,d)),1.); }' }))); dyn.motes.frustumCulled = false; }
 
     /* ---------- walk-around collision boxes: x0, z0, x1, z1 ---------- */
-    K.solids = [[-0.75, -0.2, 0.95, 0.83], [-3.65, -4.5, -1.7, -3.35], [-0.2, -4.5, 3.4, -3.7], [3.55, -4.5, 4.65, -2.8], [-6, -1.55, -4.85, 2.25], [-5.6, -4.5, -4.6, -3.3], [-4.6, -4.5, -3.8, -3.95], [4.85, -1.5, 6, 0.9], [5.2, 1.8, 6, 3.4], [-3.6, 4.15, -0.2, 4.5], [0.02, 3.72, 0.55, 4.3], [0.8, 3.45, 1.4, 4.1], [-3.0, 1.72, -2.2, 3.48], [-4.52, 0.73, -4.18, 1.07]];
+    K.solids = [[-0.75, -0.2, 0.95, 0.83], [-3.65, -4.5, -1.7, -3.35], [-0.2, -4.5, 3.4, -3.7], [3.55, -4.5, 4.65, -2.8], [-6, -1.55, -4.85, 2.25], [-5.6, -4.5, -4.6, -3.3], [-4.6, -4.5, -3.8, -3.95], [4.85, -1.5, 6, 0.9], [5.2, 1.8, 6, 3.4], [-3.6, 4.15, -0.2, 4.5], [0.02, 3.72, 0.55, 4.3], [0.8, 3.45, 1.4, 4.1], [-3.0, 1.72, -2.2, 3.48], [-4.52, 0.73, -4.18, 1.07], ...K.machineSolids];
   };
 
   /* ---------- time of day ---------- */

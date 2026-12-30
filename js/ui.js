@@ -6,7 +6,7 @@
 
   /* ---------- the tape measure ---------- */
   const tp = (UI.tape = { on: false, x: 0, goal: 0, mode: 'len', ppi: 40, target: null, text: '', shown: 0 });
-  tp.show = (o) => { if (!tp.on) { K.sound.tape(true); } Object.assign(tp, { target: null, text: '' }, o, { on: true }); };
+  tp.show = (o) => { if (!tp.on) { K.sound.tape(true); } Object.assign(tp, { target: null, targetText: '', text: '' }, o, { on: true }); };
   tp.hide = () => { if (tp.on) K.sound.tape(false); tp.on = false; };
   UI.drawTape = function (dt) {
     const cv = $('tape'), S = K.tapeScale || 1, W = innerWidth / S, H = 166, px = Math.min(2, devicePixelRatio || 1); if (cv.width !== Math.round(innerWidth * px) || cv.height !== Math.round(H * S * px)) { cv.width = Math.round(innerWidth * px); cv.height = Math.round(H * S * px); if (S !== 1) cv.style.height = H * S + 'px'; tp.pw = 0; }
@@ -36,7 +36,7 @@
     if (job && (job.daily || job.friend)) { const it = K.prod(job.prod), ru = window.KerfDaily.RULES.find((q) => q.id === job.rule); t.classList.add('quest'); t.append(el('h2', '', it.name), el('p', 'sub', job.friend ? 'A friend\u2019s challenge' : `Today\u2019s challenge. ${ru.name}.`), el('p', 'rule', job.friend ? 'Match the drawing.' : ru.how)); return; }
     if (job && job.build) { t.append(el('h2', '', K.project(job.build).name), el('p', 'sub', `${K.SPECIES[job.species].name}, ${K.FINISHES[job.finish].name.toLowerCase()}, for ${job.who}`)); const ol = el('ol'); let cur = true; steps.forEach((s) => { ol.append(el('li', s.done ? 'done' : cur ? 'now' : '', s.text)); if (!s.done) cur = false; }); t.append(ol, el('b', 'pay', '$' + job.pay)); return; }
     if (!job) { t.append(el('h2', '', 'No job yet'), el('p', 'sub', 'Pick one from the board by the counter, or take any wood you like and make something up.')); return; }
-    t.classList.toggle('quest', !!job.quest); const pr = K.prod(job.prod); t.append(el('h2', '', pr.name), el('p', 'sub', `${K.SPECIES[job.species].name}, ${K.FINISHES[job.finish].name.toLowerCase()}${job.quest ? '' : ', for ' + job.who}`));
+    t.classList.toggle('quest', !!job.quest); const pr = K.prod(job.prod); t.append(el('h2', '', pr.name), el('p', 'sub', `${K.woodName(job)}, ${K.FINISHES[job.finish].name.toLowerCase()}${job.quest ? '' : ', for ' + job.who}`));
     const ol = el('ol'); let cur = true; steps.forEach((s) => { const li = el('li', s.done ? 'done' : cur ? 'now' : '', s.text); if (!s.done) cur = false; ol.append(li); }); t.append(ol, el('b', 'pay', '$' + job.pay));
   };
   // the drawing pinned beside you when a campaign piece has no line to follow
@@ -48,13 +48,13 @@
   /* ---------- buttons shown while using a machine ---------- */
   UI.tools = function (o) {
     const b = $('tools'); b.replaceChildren(); $('station').hidden = !o; if (!o) return; $('hint').textContent = o.hint || '';
-    (o.tools || []).forEach((t, i) => { const x = el('button', 'tool' + (t.on ? ' on' : '')); x.type = 'button'; x.disabled = !!t.off; x.append(el('kbd', '', String(i + 1))); if (t.swatch) { const s = el('i'); s.style.background = t.swatch; x.append(s); } x.append(el('span', '', t.name)); x.onclick = () => { x.blur(); t.pick(); }; b.append(x); });
-    const a = $('acts'); a.replaceChildren(); (o.acts || []).forEach((t) => { const x = el('button', t.main ? 'main' : 'plain'); x.type = 'button'; x.append(el('kbd', '', t.key), el('span', '', t.name)); x.onclick = () => { x.blur(); t.pick(); }; a.append(x); });
+    (o.tools || []).forEach((t, i) => { const x = el('button', 'tool' + (t.on ? ' on' : '')); x.type = 'button'; x.disabled = !!t.off; x.append(el('kbd', '', String(i + 1))); if (t.swatch) { const s = el('i'); s.style.background = t.swatch; x.append(s); } x.append(el('span', '', t.name)); x.onclick = () => { x.blur(); t.pick(); }; b.append(x); }); if (o.extra) b.append(o.extra);
+    const a = $('acts'); a.replaceChildren(); [...(o.acts || []), ...K.how.act()].forEach((t) => { const x = el('button', t.main ? 'main' : 'plain'); x.type = 'button'; x.append(el('kbd', '', t.key), el('span', '', t.name)); x.onclick = () => { x.blur(); t.pick(); }; a.append(x); });
   };
   UI.hint = (s) => { if ($('hint').textContent !== s) $('hint').textContent = s; };
 
   /* ---------- panels ---------- */
-  UI.panel = function (build, cls) { const p = $('panel'); p.hidden = false; const c = $('card'); c.className = cls || ''; c.replaceChildren(); build(c); c.scrollTop = 0; const f = c.querySelector('.want:not(:disabled)') || c.querySelector('button.main') || c.querySelector('.foot button') || c.querySelector('button'); if (f) f.focus({ preventScroll: true }); };
+  UI.panel = function (build, cls) { const p = $('panel'); p.hidden = false; const c = $('card'); c.className = cls || ''; c.replaceChildren(); build(c); const tip = K.tut.tip(cls); if (tip) c.prepend(el('p', 'coachtip', tip)); c.scrollTop = 0; const f = c.querySelector('.want:not(:disabled)') || c.querySelector('button.main') || c.querySelector('.foot button') || c.querySelector('button'); if (f) f.focus({ preventScroll: true }); };
   UI.closePanel = () => { $('panel').hidden = true; $('card').replaceChildren(); };
   UI.btn = (text, cls, fn) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
 
