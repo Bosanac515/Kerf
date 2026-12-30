@@ -262,3 +262,5 @@ body:not(.phone).coaching #tools{left:392px}
 body.phone #card.pause{display:flex;flex-direction:column}body.phone #card.pause .two{order:2}body.phone #card.pause .foot{order:1;margin:4px 0 6px}
 /* at a machine, only the step you're on */
 @media(max-height:760px){.at-station #ticket li:not(.now){display:none}}
+
+#card .two .tip{font-size:15.5px;line-height:1.4;opacity:.8;margin-top:18px;max-width:46ch}

@@ -57,8 +57,9 @@
   };
   A.date = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
+  const revive = (d) => { try { return K.revive(d); } catch (e) { return new K.Piece('short', 'pine'); } }; // a damaged piece shows as a plain board instead of closing the gallery
   function load(i) {
-    const w = A.work(i), p = K.revive(w.data), at = A.spot(i), h = new T.Group(), o = p.obj, k = p.round ? K.clamp(0.8 / p.len, 1, 2.6) : K.clamp(0.86 / p.len, 0.9, 1.9); o.scale.setScalar(Math.min(k, p.round ? 9 : 1.0 / p.len, p.round ? 9 : 0.9 / p.w)); o.castShadow = true; if (p.isBuild) o.scale.setScalar(Math.min(0.78 / p.tall, 0.9 / p.wide, 0.56 / Math.min(p.len, p.w), 2.2));
+    const w = A.work(i), p = revive(w.data), at = A.spot(i), h = new T.Group(), o = p.obj, k = p.round ? K.clamp(0.8 / p.len, 1, 2.6) : K.clamp(0.86 / p.len, 0.9, 1.9); o.scale.setScalar(Math.min(k, p.round ? 9 : 1.0 / p.len, p.round ? 9 : 0.9 / p.w)); o.castShadow = true; if (p.isBuild) o.scale.setScalar(Math.min(0.78 / p.tall, 0.9 / p.wide, 0.56 / Math.min(p.len, p.w), 2.2));
     const s = o.scale.x; if (p.isBuild) { o.position.y = -p.low * s; } else if (p.round) { o.rotation.z = p.R[0] > p.R[p.R.length - 1] ? PI / 2 : -PI / 2; o.position.y = (p.len * s) / 2; } else { let lo = -p.w / 2; if (p.poly) { lo = -Math.max(...p.poly.map((q) => q[1])); } o.rotation.x = PI / 2 - 0.1; o.position.y = -lo * s; o.position.z = -0.02; }
     h.add(o); h.position.set(at.x, SILL + 0.003, at.z); h.rotation.y = at.s < 0 ? PI / 2 : -PI / 2; root.add(h);
     const t = A.plate(w), pl = new T.Mesh(new T.PlaneGeometry(0.62, 0.17), new T.MeshStandardMaterial({ map: t, metalness: 0.35, roughness: 0.45, emissive: '#fff', emissiveMap: t, emissiveIntensity: 0.12 })); pl.position.set(at.s * (HW - 0.008), 0.72, at.z); pl.rotation.y = at.s < 0 ? PI / 2 : -PI / 2; root.add(pl);
@@ -71,7 +72,7 @@
   A.open = function () {
     const L = K.lights; root.visible = true; K.room.visible = false; for (const b of bays) b.count = A.bays(); end.position.z = -A.length(); sign(); A.pos = 99; A.update(0, { x: 0, z: -1 }, true);
     L.sun.intensity = 0; L.fire.intensity = L.neon.intensity = L.neon2.intensity = 0; L.hemi.intensity = 1.35; L.hemi.color.set('#f2e6d0'); L.hemi.groundColor.set('#b39470'); K.M.bulb.color.set('#ffd9a0').multiplyScalar(5); L.spots.forEach((s) => { s.angle = 0.62; s.color.set('#ffdfb4'); });
-    A.lights({ x: 0, z: -1.6 }); K.capture(K.renderer, K.scene, new T.Vector3(0, 1.6, -BAY * 1.5)); K.dyn.shafts.visible = K.dyn.motes.visible = true; K.scene.environmentIntensity = 0.9;
+    A.lights({ x: 0, z: -1.6 }); K.capture(K.renderer, K.scene, new T.Vector3(0, 1.6, -BAY * 1.5), 'gallery ' + A.bays()); K.dyn.shafts.visible = K.dyn.motes.visible = true; K.scene.environmentIntensity = 0.9;
   };
   A.close = function () { A.clear(); root.visible = false; K.room.visible = true; };
 

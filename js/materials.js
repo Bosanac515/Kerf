@@ -57,10 +57,10 @@ vec3 kWood(vec3 p){
   ring=mix(ring,.42,smoothstep(.3,1.,fw));
   ring=mix(ring,.45,uSpin*.75);
   float fd=1.-smoothstep(.0007,.0036,px);
-  float fib=mix(.5,kn(vec3(p.x*9.,p.y*420.,p.z*420.)),fd*(1.-uSpin*.6));
+  float fib=.5; if(fd>0.) fib=mix(.5,kn(vec3(p.x*9.,p.y*420.,p.z*420.)),fd*(1.-uSpin*.6)); // too fine to see from far off
   float big=kn(vec3(p.x*2.3,p.y*11.+3.,p.z*11.));
   float pd=1.-smoothstep(.0003,.0016,px);
-  float po=smoothstep(.66,.84,kn(vec3(p.x*42.,p.y*900.,p.z*900.)))*pd*uW.z*(1.-uSpin*.7);
+  float po=0.; if(pd>0.) po=smoothstep(.66,.84,kn(vec3(p.x*42.,p.y*900.,p.z*900.)))*pd*uW.z*(1.-uSpin*.7);
   float t=clamp(ring*uW.y+(fib-.5)*uW.w+(big-.5)*.3+.04,0.,1.);
   vec3 col=mix(uA,uB,t);
   col*=1.-po*.5;
@@ -110,18 +110,21 @@ vec3 kWood(vec3 w){
     const u = (m.userData.u = woodUniforms(sp, o));
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
-      s.vertexShader = VERT_HEAD + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=wp;');
+      // sawdust lying on the floor is part of the floor, so it doesn't have to be lit twice
+      if (o.dust) Object.assign(s.uniforms, { uDust: { value: o.dust }, uDustC: { value: new T.Color('#d9b27a') } });
+      s.vertexShader = (o.dust ? 'varying vec2 vDs;\n' : '') + VERT_HEAD + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=wp;' + (o.dust ? ' vDs=vec2(position.x/12.+.5,.5-position.z/9.);' : ''));
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + WOOD)
+        .replace('#include <common>', '#include <common>\n' + (o.dust ? 'uniform sampler2D uDust; uniform vec3 uDustC; varying vec2 vDs;\n' : '') + WOOD)
         .replace('#include <color_fragment>', `
           vec3 kc=kWood(vWp); float grime=kn(vWp*vec3(3.,9.,9.)+5.);
-          vec3 painted=uTint*(.8+.25*grime)*(1.-.25*smoothstep(.62,.8,kn(vWp*vec3(7.,60.,60.))));
-          float chip=smoothstep(.70,.78,kn(vWp*vec3(9.,40.,40.)+11.))*.8;
-          diffuseColor.rgb=mix(kc*uTint*(.78+.4*grime),painted,uS.z*(1.-chip*step(.01,uS.z)*.55));`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(uS.x+(grime-.5)*.28,.08,1.);')
+          diffuseColor.rgb=kc*uTint*(.78+.4*grime);
+          if(uS.z>0.){ vec3 painted=uTint*(.8+.25*grime)*(1.-.25*smoothstep(.62,.8,kn(vWp*vec3(7.,60.,60.))));
+            float chip=smoothstep(.70,.78,kn(vWp*vec3(9.,40.,40.)+11.))*.8; diffuseColor.rgb=mix(diffuseColor.rgb,painted,uS.z*(1.-chip*step(.01,uS.z)*.55)); }
+          ${o.dust ? 'vec4 ds=texture2D(uDust,vDs); ds.rgb*=uDustC; diffuseColor.rgb=mix(diffuseColor.rgb,ds.rgb,ds.a);' : ''}`)
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(uS.x+(grime-.5)*.28,.08,1.);${o.dust ? ' roughnessFactor=mix(roughnessFactor,1.,ds.a); kH*=1.-ds.a;' : ''}`)
         .replace('#include <normal_fragment_maps>', 'normal=kBump(-vViewPosition,normal,kH,uS.y);');
     };
-    m.customProgramCacheKey = () => 'kwood';
+    m.customProgramCacheKey = () => (o.dust ? 'kwoodd' : 'kwood');
     return m;
   };
 
@@ -143,9 +146,9 @@ vec3 kWood(vec3 w){
           vec3 kc=kWood(vWp); vec4 mk=texture2D(uMask,vMk); float sd=mk.r,fi=mk.g;
           float lum=dot(kc,vec3(.3,.6,.1));
           float mpx=length(fwidth(vWp));
-          float mark=uMarks<.5? sin(vWp.x*1150.+kn(vWp*vec3(8.,30.,30.))*9.)*.5+.5 : sin(vWp.x*3300.)*.5+.5;
-          mark=mix(mark,.5,smoothstep(.0005,.0022,mpx));
-          float fuzz=kn(vWp*vec3(160.,900.,900.));
+          float mark=.5,fuzz=.5; if(sd<.999){ // saw marks and fuzz, gone once it's sanded
+            mark=uMarks<.5? sin(vWp.x*1150.+kn(vWp*vec3(8.,30.,30.))*9.)*.5+.5 : sin(vWp.x*3300.)*.5+.5;
+            mark=mix(mark,.5,smoothstep(.0005,.0022,mpx)); fuzz=kn(vWp*vec3(160.,900.,900.)); }
           vec3 raw=mix(kc,vec3(lum)*vec3(1.05,.99,.84)+.02,.26)*(.78+.2*mark)*(.92+.16*fuzz);
           vec3 smo=mix(kc,vec3(lum)*1.05+.02,.12)*1.04;
           vec3 oil=pow(max(kc,0.),vec3(1.3,1.36,1.42))*1.15; oil=mix(oil,vec3(dot(oil,vec3(.3,.6,.1))),.1);
@@ -212,7 +215,7 @@ vec3 kWood(vec3 w){
     M.steel = std('#d6d9db', 0.42, 1, { roughnessMap: sr });
     M.chrome = std('#f1f3f4', 0.12, 1);
     M.galv = std('#aeb6ba', 0.72, 0.8, { roughnessMap: sr });
-    M.black = std('#17191a', 0.55, 0.1);
+    M.black = std('#17191a', 0.55, 0.1); M.shell = new T.MeshBasicMaterial({ color: '#070707' }); // the box around the building: keeps light out, seen only through cracks
     M.rubber = std('#111213', 0.9, 0);
     M.red = std('#c62d1c', 0.35, 0.05);
     M.yellow = std('#ffc21a', 0.4, 0.05);
@@ -226,8 +229,18 @@ vec3 kWood(vec3 w){
     M.kraft = std('#b98a55', 0.9, 0);
     M.leather = std('#4b2a18', 0.7, 0);
 
+    // sawdust drifts on the floor
+    const dust = tex(canvas(2048, 1536, (g, w, h) => {
+        const blob = (x, y, r, a) => {
+          for (let i = 0; i < 26; i++) { const an = rnd(6.28), d = Math.pow(Math.random(), 0.7) * r * 0.7, rr = rnd(r * 0.18, r * 0.5), px = x + Math.cos(an) * d, py = y + Math.sin(an) * d; const gr = g.createRadialGradient(px, py, 0, px, py, rr); gr.addColorStop(0, `rgba(255,240,215,${a * 0.16})`); gr.addColorStop(1, 'rgba(255,240,215,0)'); g.fillStyle = gr; g.fillRect(px - rr, py - rr, rr * 2, rr * 2); }
+          g.fillStyle = '#fff'; for (let i = 0; i < r * 34; i++) { const an = rnd(6.28), d = Math.pow(Math.random(), 0.55) * r; g.globalAlpha = rnd(0.15, 0.75) * a * (1 - (d / r) * 0.6); const s = rnd(0.7, 1.9); g.fillRect(x + Math.cos(an) * d, y + Math.sin(an) * d, s, s * rnd(0.6, 1.6)); } g.globalAlpha = 1;
+        };
+        const at = (x, z) => [((x + 6) / 12) * w, ((z + 4.5) / 9) * h];
+        [[0, 0.3, 120, 1], [-0.6, 0.9, 80, 0.7], [-2.6, -3.1, 130, 1], [4.3, -2.6, 110, 1], [4.4, -0.3, 80, 0.7], [1.4, -3.3, 70, 0.5], [-4.6, 0.6, 80, 0.5], [1.6, 2, 60, 0.35]].forEach(([x, z, r, a]) => blob(...at(x, z), r * 2, a));
+      }), true);
+
     // wood used around the building
-    M.floor = K.wood({ a: '#a07c52', b: '#5a4029', freq: 80, con: 0.7, pore: 0.3, fib: 0.5 }, { rough: 0.55, tint: '#c9b79c' });
+    M.floor = K.wood({ a: '#a07c52', b: '#5a4029', freq: 80, con: 0.7, pore: 0.3, fib: 0.5 }, { rough: 0.55, tint: '#c9b79c', dust });
     M.ceil = K.wood('oak', { rough: 0.85, tint: '#8c745c' });
     M.beam = K.wood('oak', { rough: 0.8, tint: '#a08a6e' });
     M.wall = K.wood('pine', { rough: 0.8, tint: '#cfcabb', paint: 0.93, bump: 0.0009 });
@@ -237,19 +250,6 @@ vec3 kWood(vec3 w){
     M.legs = K.wood('oak', { rough: 0.7, tint: '#b59a78' });
     M.handle = K.wood('cherry', { rough: 0.35 });
     for (const k in K.SPECIES) M['w_' + k] = K.wood(k, { rough: 0.8 });
-
-    // sawdust drifts on the floor
-    M.dust = new T.MeshStandardMaterial({
-      color: '#d9b27a', roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
-      map: tex(canvas(2048, 1536, (g, w, h) => {
-        const blob = (x, y, r, a) => {
-          for (let i = 0; i < 26; i++) { const an = rnd(6.28), d = Math.pow(Math.random(), 0.7) * r * 0.7, rr = rnd(r * 0.18, r * 0.5), px = x + Math.cos(an) * d, py = y + Math.sin(an) * d; const gr = g.createRadialGradient(px, py, 0, px, py, rr); gr.addColorStop(0, `rgba(255,240,215,${a * 0.16})`); gr.addColorStop(1, 'rgba(255,240,215,0)'); g.fillStyle = gr; g.fillRect(px - rr, py - rr, rr * 2, rr * 2); }
-          g.fillStyle = '#fff'; for (let i = 0; i < r * 34; i++) { const an = rnd(6.28), d = Math.pow(Math.random(), 0.55) * r; g.globalAlpha = rnd(0.15, 0.75) * a * (1 - (d / r) * 0.6); const s = rnd(0.7, 1.9); g.fillRect(x + Math.cos(an) * d, y + Math.sin(an) * d, s, s * rnd(0.6, 1.6)); } g.globalAlpha = 1;
-        };
-        const at = (x, z) => [((x + 6) / 12) * w, ((z + 4.5) / 9) * h];
-        [[0, 0.3, 120, 1], [-0.6, 0.9, 80, 0.7], [-2.6, -3.1, 130, 1], [4.3, -2.6, 110, 1], [4.4, -0.3, 80, 0.7], [1.4, -3.3, 70, 0.5], [-4.6, 0.6, 80, 0.5], [1.6, 2, 60, 0.35]].forEach(([x, z, r, a]) => blob(...at(x, z), r * 2, a));
-      }), true),
-    });
 
     // soft contact shadow
     M.blob = new T.MeshBasicMaterial({

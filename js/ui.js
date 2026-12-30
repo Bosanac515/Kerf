@@ -60,9 +60,13 @@
 
   /* ---------- little 3D pictures of products and lumber ---------- */
   let tr, ts, tc; const cache = {};
+  function studio() { const T = THREE; if (tr) return; tr = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); tr.domElement.addEventListener('webglcontextlost', () => { tr = null; }); tr.toneMapping = T.AgXToneMapping; tr.toneMappingExposure = 1.25; ts = new T.Scene(); const pm = new T.PMREMGenerator(tr); ts.environment = pm.fromScene(new T.RoomEnvironment(), 0.03).texture; ts.environmentIntensity = 0.55; const k = new T.DirectionalLight('#fff1da', 3.4); k.position.set(-1.5, 2.6, 1.6); ts.add(k); const r = new T.DirectionalLight('#cfe4ff', 0.8); r.position.set(2, 0.6, -1); ts.add(r); tc = new T.PerspectiveCamera(24, 1, 0.01, 10); }
+  // set the picture studio up early, with one of each kind of wood that stays, so the job board opens at once
+  UI.readyStudio = async function () { studio(); const g = new THREE.Group(), lam = { w: ['maple', 'walnut'], p: Object.keys(K.LAMS)[0] }; for (const p of [new K.Piece('long', 'pine'), new K.Piece('blank', 'pine'), new K.Piece('long', 'maple', lam)]) g.add(p.obj); UI.kept = g; await tr.compileAsync(g, tc, ts); };
+  UI.hasThumb = (key) => !!cache[key];
   UI.thumb = function (key, make, w = 360, h = 240, pose = 'item') {
     if (cache[key]) return cache[key]; const T = THREE;
-    if (!tr) { tr = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); tr.toneMapping = T.AgXToneMapping; tr.toneMappingExposure = 1.25; ts = new T.Scene(); const pm = new T.PMREMGenerator(tr); ts.environment = pm.fromScene(new T.RoomEnvironment(), 0.03).texture; ts.environmentIntensity = 0.55; const k = new T.DirectionalLight('#fff1da', 3.4); k.position.set(-1.5, 2.6, 1.6); ts.add(k); const r = new T.DirectionalLight('#cfe4ff', 0.8); r.position.set(2, 0.6, -1); ts.add(r); tc = new T.PerspectiveCamera(24, 1, 0.01, 10); }
+    studio();
     tr.setSize(w, h, false); tc.aspect = w / h; tc.updateProjectionMatrix(); const p = make(), o = p.obj; ts.add(o); o.updateMatrixWorld();
     if (p.isBuild) { const R = Math.max(p.tall * 1.15, p.wide), d = R * 3.15; o.position.copy(p.mid).multiplyScalar(-1); const rig = new T.Group(); rig.add(o); rig.rotation.y = -0.55; ts.add(rig); o.updateMatrixWorld(); tc.position.set(0, d * 0.42, d * 0.92); tc.lookAt(0, 0, 0); } else if (pose === 'wood') { tc.position.set(0, 0.62, 0.0001); tc.lookAt(0, 0, 0); } else if (p.round) { const z = Math.max(0.5, p.len / 0.457); o.rotation.set(0.5, 0, 0.5); tc.position.set(0, 0.28 * z, 0.98 * z); tc.lookAt(0, 0, 0); } else { const d = Math.max(0.74, (p.len / 0.4) * 0.8); tc.position.set(0.15 * d, 0.72 * d, 0.72 * d); tc.lookAt(0, 0, 0); o.rotation.y = 0.32; }
     tr.render(ts, tc); const u = tr.domElement.toDataURL('image/png'); if (o.parent !== ts) ts.remove(o.parent); p.dispose(); return (cache[key] = u);

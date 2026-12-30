@@ -142,8 +142,7 @@
       let z = -HZ - rnd(1.6);
       while (z < HZ) { const l = rnd(1.6, 2.8); const a = Math.max(z, -HZ), b = Math.min(z + l, HZ); if (b - a > 0.02) bd(M.floor, 0.197, 0.04, b - a - 0.003, x + 0.1, -0.02 + rnd(-0.0008, 0.0008), (a + b) / 2); z += l; }
     }
-    box(M.black, 12, 0.02, 9, 0, -0.045, 0);
-    { const g = new T.PlaneGeometry(12, 9); g.rotateX(-PI / 2); put(M.dust, g, 0, 0.003, 0); }
+    box(M.shell, 12, 0.02, 9, 0, -0.045, 0);
 
     // back wall: brick
     { const g = new T.PlaneGeometry(12.4, HY); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 12.4) / 1.2, (uv.getY(i) * HY) / 0.9); put(M.brick, g, 0, HY / 2, -HZ); }
@@ -161,8 +160,8 @@
     for (let x = -HX; x < HX; x += pl) { bd(M.dado, pl - 0.003, 1.0, 0.04, x + pl / 2, 0.5, HZ); bd(M.wall, pl - 0.003, HY - 1, 0.04, x + pl / 2, 1 + (HY - 1) / 2, HZ + 0.004); }
     bd(M.dado, 0.05, 0.06, 9, HX - 0.03, 1.0, 0); bd(M.dado, 0.05, 0.06, 9, -HX + 0.03, 0.99, 0); bd(M.dado, 12, 0.06, 0.05, 0, 1.0, HZ - 0.03);
     // light-tight shell so the sun only enters through the windows
-    box(M.black, 0.1, HY, 9.4, HX + 0.09, HY / 2, 0); box(M.black, 12.4, HY, 0.1, 0, HY / 2, HZ + 0.09); box(M.black, 12.6, 0.1, 9.6, 0, HY + 0.2, 0);
-    { let z0 = -4.7; for (const w of K.windows) { box(M.black, 0.1, HY, w.z - w.w / 2 - z0, -HX - 0.09, HY / 2, (z0 + w.z - w.w / 2) / 2); z0 = w.z + w.w / 2; box(M.black, 0.1, 1.0, w.w, -HX - 0.09, 0.5, w.z); box(M.black, 0.1, HY - w.y1, w.w, -HX - 0.09, (HY + w.y1) / 2, w.z); } box(M.black, 0.1, HY, 4.7 - z0, -HX - 0.09, HY / 2, (4.7 + z0) / 2); }
+    box(M.shell, 0.1, HY, 9.4, HX + 0.09, HY / 2, 0); box(M.shell, 12.4, HY, 0.1, 0, HY / 2, HZ + 0.09); box(M.shell, 12.6, 0.1, 9.6, 0, HY + 0.2, 0);
+    { let z0 = -4.7; for (const w of K.windows) { box(M.shell, 0.1, HY, w.z - w.w / 2 - z0, -HX - 0.09, HY / 2, (z0 + w.z - w.w / 2) / 2); z0 = w.z + w.w / 2; box(M.shell, 0.1, 1.0, w.w, -HX - 0.09, 0.5, w.z); box(M.shell, 0.1, HY - w.y1, w.w, -HX - 0.09, (HY + w.y1) / 2, w.z); } box(M.shell, 0.1, HY, 4.7 - z0, -HX - 0.09, HY / 2, (4.7 + z0) / 2); }
 
     // steel windows
     for (const w of K.windows) {
@@ -387,8 +386,9 @@
 
     /* ---------- merge ---------- */
     flush((g, mat) => {
-      const m = new T.Mesh(g, mat), flat = mat === M.blob || mat === M.dust; m.castShadow = !flat && mat !== M.bulb && mat !== M.shadeIn; m.receiveShadow = true;
-      if (flat) { m.renderOrder = mat === M.dust ? 1 : 2; m.userData.noAO = true; } m.matrixAutoUpdate = false; room.add(m);
+      const m = new T.Mesh(g, mat), flat = mat === M.blob; m.castShadow = !flat && mat !== M.bulb && mat !== M.shadeIn; m.receiveShadow = true;
+      if (flat) { m.renderOrder = 2; m.userData.noAO = true; } else if (mat === M.shell) m.renderOrder = 0.6; else if ([M.floor, M.ceil, M.wall, M.dado, M.brick].includes(mat)) m.renderOrder = 0.5; // big surfaces last, so what stands in front of them hides them
+      m.matrixAutoUpdate = false; room.add(m);
     });
 
     /* ---------- outside ---------- */
@@ -413,15 +413,16 @@
     /* ---------- light shafts ---------- */
     const shaftMat = (dyn.shaft = new T.ShaderMaterial({
       transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { uC: { value: new T.Color('#ffbe78') }, uK: { value: 0.05 }, uT: { value: 0 } },
-      vertexShader: 'varying vec2 vU; varying vec3 vP; varying float vD; void main(){vU=uv; vP=position; vec4 m=modelViewMatrix*vec4(position,1.); vD=length(m.xyz); gl_Position=projectionMatrix*m;}',
-      fragmentShader: `uniform vec3 uC; uniform float uK,uT; varying vec2 vU; varying vec3 vP; varying float vD;
+      vertexShader: `uniform float uT; varying vec2 vU; varying float vS;
         float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5);} float n(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-        void main(){ vec2 u=clamp(vU,0.,1.); /* edge smoothing can push vU just past 1, and pow() of a negative number is not a number */ float e=smoothstep(0.,.14,u.y)*(1.-smoothstep(.86,1.,u.y)); float bars=.55+.45*smoothstep(0.,.25,fract(u.y*5.))*(1.-smoothstep(.75,1.,fract(u.y*5.)));
-        float f=smoothstep(0.,.03,u.x)*pow(1.-u.x,1.3); float s=.6+.7*n(vec2(vP.x*.7-uT*.05,vP.y*1.6+vP.z+uT*.03)); gl_FragColor=vec4(uC*uK*e*f*s*bars*smoothstep(.3,4.5,vD),1.); /* thins out as you walk into it */ }`,
+        void main(){ vU=uv; vec4 m=modelViewMatrix*vec4(position,1.); vS=(.6+.7*n(vec2(position.x*.7-uT*.05,position.y*1.6+position.z+uT*.03)))*smoothstep(.3,4.5,length(m.xyz)); /* thins out as you walk into it */ gl_Position=projectionMatrix*m; }`,
+      fragmentShader: `uniform vec3 uC; uniform float uK; varying vec2 vU; varying float vS;
+        void main(){ vec2 u=clamp(vU,0.,1.); /* edge smoothing can push vU just past 1, and pow() of a negative number is not a number */ float q=fract(u.y*5.); float e=smoothstep(0.,.14,u.y)*(1.-smoothstep(.86,1.,u.y))*(.55+.45*smoothstep(0.,.25,q)*(1.-smoothstep(.75,1.,q)));
+        gl_FragColor=vec4(uC*(uK*e*smoothstep(0.,.03,u.x)*pow(1.-u.x,1.3)*vS),1.); }`,
     }));
     const sg = []; const len = 6.6;
     for (const w of K.windows) {
-      const quad = (a, b) => { const g = new T.BufferGeometry(), e = K.sunDir.clone().multiplyScalar(len), c = b.clone().add(e), d = a.clone().add(e); g.setAttribute('position', new T.Float32BufferAttribute([a, b, c, a, c, d].flatMap((v) => [v.x, v.y, v.z]), 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0], 2)); sg.push(g); };
+      const quad = (a, b) => { const g = new T.BufferGeometry(), P = [], U = [], NU = 18, NV = 6, put = (i, j) => { const u = i / NU, v = j / NV, q = a.clone().lerp(b, v).addScaledVector(K.sunDir, len * u); P.push(q.x, q.y, q.z); U.push(u, v); }; for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) for (const [x, y] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) put(i + x, j + y); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); sg.push(g); };
       for (let i = 0; i < 9; i++) { const z = w.z - w.w / 2 + ((i + 0.5) / 9) * w.w; quad(new T.Vector3(-HX, w.y0, z), new T.Vector3(-HX, w.y1, z)); }
       for (let i = 0; i < 9; i++) { const y = w.y0 + ((i + 0.5) / 9) * (w.y1 - w.y0); quad(new T.Vector3(-HX, y, w.z - w.w / 2), new T.Vector3(-HX, y, w.z + w.w / 2)); }
     }
@@ -458,16 +459,19 @@
     L.neon.color.set(K.neonColor || '#ff5a36'); L.neon.intensity = night ? 13 : 1.0; L.neon2.intensity = night ? 5 : 0.4; M.neonA.color.set(K.neonColor || '#ff3f1c').multiplyScalar(night ? 3.4 : 1.7); M.neonB.color.set('#22f5c0').multiplyScalar(night ? 2.4 : 1.3);
     L.fire.intensity = night ? 7 : 2.5; d.sky.material.map = night ? d.sky.userData.night : d.sky.userData.day; d.sky.material.color.setScalar(night ? 1.2 : 3.2); d.sky.material.needsUpdate = true;
     d.shaft.uniforms.uC.value.set(night ? '#5f86d8' : '#ffbe78'); d.shaft.uniforms.uK.value = night ? 0.012 : 0.044; d.motes.material.uniforms.uK.value = night ? 0.12 : 0.9; if (d.switch) d.switch.rotation.z = night ? -0.5 : 0.5;
-    K.capture(renderer, scene, new T.Vector3(0.2, 1.75, 1.0)); scene.environmentIntensity = night ? 0.8 : 0.95;
+    K.capture(renderer, scene, new T.Vector3(0.2, 1.75, 1.0), `shop ${night} ${JSON.stringify(K.game.look)}`); scene.environmentIntensity = night ? 0.8 : 0.95;
   };
 
   // photograph the room from inside and use it for reflections and bounce light
-  K.capture = function (renderer, scene, pos) {
-    const d = K.dyn; renderer.shadowMap.needsUpdate = true; K.lights.sun.shadow.needsUpdate = K.lights.spots[0].shadow.needsUpdate = true;
-    d.shafts.visible = d.motes.visible = false; scene.environment = null;
-    const pm = new T.PMREMGenerator(renderer), rt = new T.WebGLCubeRenderTarget(128, { type: T.HalfFloatType }); const cam = new T.CubeCamera(0.05, 40, rt); cam.position.copy(pos);
-    const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping;
+  const photos = new Map(); let pm, dark; K.forgetPhotos = () => { photos.clear(); pm = dark = null; }; // key says what the room looked like: the same room isn't photographed twice
+  K.capture = function (renderer, scene, pos, key) {
+    const d = K.dyn; if (K.shadowReset) K.shadowReset(); renderer.shadowMap.needsUpdate = true; K.lights.sun.shadow.needsUpdate = K.lights.spots[0].shadow.needsUpdate = true;
+    if (key && photos.has(key)) { scene.environment = photos.get(key).texture; return; }
+    const tm = renderer.toneMapping, rt = new T.WebGLCubeRenderTarget(128, { type: T.HalfFloatType }); renderer.toneMapping = T.NoToneMapping; pm = pm || new T.PMREMGenerator(renderer);
+    if (!dark) { rt.clear(renderer, true, true, true); dark = pm.fromCubemap(rt.texture); } // start from darkness: with no reflections at all, every material would have to be built a second time
+    scene.environment = dark.texture; const cam = new T.CubeCamera(0.05, 40, rt); cam.position.copy(pos); d.shafts.visible = d.motes.visible = false;
     let env; for (let i = 0; i < 2; i++) { cam.update(renderer, scene); const n = pm.fromCubemap(rt.texture); if (env) env.dispose(); env = n; scene.environment = env.texture; }
-    if (K._env) K._env.dispose(); K._env = env; rt.dispose(); pm.dispose(); renderer.toneMapping = tm; d.shafts.visible = d.motes.visible = true;
+    rt.dispose(); renderer.toneMapping = tm; d.shafts.visible = d.motes.visible = true;
+    if (photos.size > 5) { const [k, v] = photos.entries().next().value; v.dispose(); photos.delete(k); } photos.set(key || 'last', env);
   };
 })();
