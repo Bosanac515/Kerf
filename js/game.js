@@ -4,7 +4,7 @@
   const g = (K.game = { mode: 'title', piece: null, job: null, jobs: [], money: 30, done: 0, shelf: [], works: [], quests: {}, own: {}, look: { paint: 'green', neon: 'red' }, mark: '', offcuts: [], daily: { days: {}, name: '', id: '' }, place: 'shop', station: null });
   K.mouse = new T.Vector2(); K.wheel = 0; K.down = false; K.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pl = { x: 1.7, z: 3.35, yaw: 0.42, pitch: -0.07, vx: 0, vz: 0, bob: 0, step: 0 }; const keys = {}; let still = 3, sens = 1, tween = null, near = null, noLock = false, drag = false;
-  const opts = { quality: 'high', sens: 1, mute: false, night: false, fps: false };
+  const opts = { quality: 'auto', sens: 1, mute: false, night: false, fps: false };
 
   /* ---------- save ---------- */
   const WKEY = KEY + '-works';
@@ -219,7 +219,7 @@
     K.ui.panel((c) => {
       c.append(el('h1', '', 'Paused')); const keysTxt = [['W A S D', 'Walk'], ['Mouse', 'Look around'], ['E', 'Use what you\u2019re facing, or step away'], ['Hold button', 'Cut, turn, sand or brush'], ['1 to 7', 'Change tool'], ['F', 'Peek, cut again or burn your mark'], ['M', 'Sound on or off']]; const w = el('div', 'two'); const dl = el('dl'); keysTxt.forEach(([a, b]) => dl.append(el('dt', '', a), el('dd', '', b))); w.append(dl); const s = el('div', 'set');
       const row = (n, x) => { const r = el('div', 'opt'); r.append(el('span', '', n), x); s.append(r); }; const seg = (list, cur, fn) => { const d = el('div', 'seg small'); list.forEach(([v, n]) => { const b = btn(n, v === cur ? 'on' : '', () => { [...d.children].forEach((q) => q.classList.remove('on')); b.classList.add('on'); fn(v); save(); K.sound.click(); }); d.append(b); }); return d; };
-      row('Picture', seg([['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], opts.quality, (v) => { opts.quality = v; K.setQuality(v); still = 3; })); row('Light', seg([[false, 'Golden hour'], [true, 'Night']], opts.night, (v) => g.setNight(v))); row('Sound', seg([[false, 'On'], [true, 'Off']], opts.mute, (v) => { opts.mute = v; K.sound.mute(v); }));
+      row('Picture', seg([['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], opts.quality, (v) => { opts.quality = v; K.setQuality(v); still = 3; })); row('Light', seg([[false, 'Golden hour'], [true, 'Night']], opts.night, (v) => g.setNight(v))); row('Sound', seg([[false, 'On'], [true, 'Off']], opts.mute, (v) => { opts.mute = v; K.sound.mute(v); }));
       const r = el('input'); r.type = 'range'; r.id = 'sens'; r.min = 0.3; r.max = 2.5; r.step = 0.1; r.value = opts.sens; r.setAttribute('aria-label', 'Mouse speed'); r.oninput = () => { opts.sens = sens = +r.value; save(); }; row('Mouse speed', r); const mk1 = el('input'); mk1.type = 'text'; mk1.id = 'mark'; mk1.maxLength = 3; mk1.value = g.mark; mk1.placeholder = 'Initials'; mk1.setAttribute('aria-label', 'Your maker\u2019s mark, up to 3 letters'); mk1.oninput = () => { mk1.value = g.mark = K.cleanMark(mk1.value); save(); }; row('Maker\u2019s mark', mk1); row('Frame rate', seg([[false, 'Hide'], [true, 'Show']], opts.fps, (v) => { opts.fps = v; $('fps').hidden = !v; })); w.append(s); c.append(w);
       const f = el('div', 'foot'); f.append(btn(g.place === 'shop' ? 'Back to the shop' : 'Back to the gallery', 'main', g.closePanel), btn('Tool catalog', 'plain', g.openCatalog), btn('Back up my shop', 'plain', g.openBackup)); const wipe = btn('Start over', 'plain', () => { if (!wipe._a) { wipe._a = true; wipe.textContent = 'Erase the shop and the gallery?'; return; } try { localStorage.removeItem(KEY); localStorage.removeItem(WKEY); } catch (e) { /* nothing saved */ } location.reload(); }); f.append(wipe); c.append(f);
     }, 'pause');
@@ -302,7 +302,8 @@
     if (typeof then !== 'function') then = null; if (g.mode !== 'title') return; K.sound.init(); K.sound.stamp(); document.body.classList.add('opening'); g.mode = 'walk'; tween = { t: 0, d: K.reduced ? 0.01 : 1.6, p0: K.camera.position.clone(), q0: K.camera.quaternion.clone(), f0: K.camera.fov, walk: true, f1: 68 }; lock(); setTimeout(() => { $('title').hidden = true; document.body.classList.replace('opening', 'playing'); if (then) then(); else if (!g.job && !g.done) K.ui.toast('Follow the yellow pencil to the job board.', 5000); }, 900);
   }
   K.boot = async function () {
-    const s = load(); if (s && s.opts) Object.assign(opts, s.opts); sens = opts.sens; K.sound.on = !opts.mute; K.save = { quality: opts.quality };
+    const s = load(); if (s && s.opts) { Object.assign(opts, s.opts); if (!opts.pic) opts.quality = 'auto'; } opts.pic = 2; // older saves stored High without anyone choosing it
+    sens = opts.sens; K.sound.on = !opts.mute; K.save = { quality: opts.quality };
     try { await Promise.race([Promise.all(['900 40px "Big Shoulders Display"', '700 40px "Big Shoulders Display"', '400 16px Barlow', '400 40px "Covered By Your Grace"'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* fall back to system fonts */ }
     try { K.initEngine($('view')); } catch (e) { $('load').textContent = 'This computer\u2019s browser can\u2019t show 3D (WebGL is off). Try Chrome or Edge with hardware acceleration turned on.'; return; }
     K.buildMaterials(); K.buildShop(K.scene); K.buildTools(K.scene); K.fx.init(K.scene); K.gallery.build(K.scene); K.hand = new T.Group(); K.camera.add(K.hand); K.resize();

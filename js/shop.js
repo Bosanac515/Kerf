@@ -414,8 +414,8 @@
       vertexShader: 'varying vec2 vU; varying vec3 vP; varying float vD; void main(){vU=uv; vP=position; vec4 m=modelViewMatrix*vec4(position,1.); vD=length(m.xyz); gl_Position=projectionMatrix*m;}',
       fragmentShader: `uniform vec3 uC; uniform float uK,uT; varying vec2 vU; varying vec3 vP; varying float vD;
         float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5);} float n(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-        void main(){ float e=smoothstep(0.,.14,vU.y)*smoothstep(1.,.86,vU.y); float bars=.55+.45*smoothstep(.0,.25,abs(fract(vU.y*5.)-.0))*smoothstep(1.,.75,fract(vU.y*5.));
-        float f=smoothstep(0.,.03,vU.x)*pow(1.-vU.x,1.3); float s=.6+.7*n(vec2(vP.x*.7-uT*.05,vP.y*1.6+vP.z+uT*.03)); gl_FragColor=vec4(uC*uK*e*f*s*bars*smoothstep(.3,4.5,vD),1.); /* thins out as you walk into it */ }`,
+        void main(){ vec2 u=clamp(vU,0.,1.); /* edge smoothing can push vU just past 1, and pow() of a negative number is not a number */ float e=smoothstep(0.,.14,u.y)*(1.-smoothstep(.86,1.,u.y)); float bars=.55+.45*smoothstep(0.,.25,fract(u.y*5.))*(1.-smoothstep(.75,1.,fract(u.y*5.)));
+        float f=smoothstep(0.,.03,u.x)*pow(1.-u.x,1.3); float s=.6+.7*n(vec2(vP.x*.7-uT*.05,vP.y*1.6+vP.z+uT*.03)); gl_FragColor=vec4(uC*uK*e*f*s*bars*smoothstep(.3,4.5,vD),1.); /* thins out as you walk into it */ }`,
     }));
     const sg = []; const len = 6.6;
     for (const w of K.windows) {
@@ -432,7 +432,7 @@
         vertexShader: `attribute float s; uniform float uT,uH; uniform vec3 uD; varying float vA; void main(){ vec3 p=position; p+=vec3(sin(uT*.11+s),sin(uT*.17+s*1.7)*.6,cos(uT*.13+s*2.1))*.35;
           float t=(p.x+6.)/uD.x; vec3 q=p-uD*t; float inY=smoothstep(.95,1.1,q.y)*smoothstep(3.25,3.1,q.y); float z=q.z; float inZ=0.; inZ=max(inZ,smoothstep(1.02,.95,abs(z+2.75))); inZ=max(inZ,smoothstep(1.02,.95,abs(z-.15))); inZ=max(inZ,smoothstep(1.02,.95,abs(z-3.05)));
           vA=(.08+inY*inZ)*(.5+.5*sin(uT*.9+s*3.)); vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_PointSize=clamp(uH*.0052/-m.z,1.,7.); }`,
-        fragmentShader: 'uniform float uK; varying float vA; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(vec3(1.,.8,.5)*vA*uK*smoothstep(.5,.1,d),1.); }' }))); dyn.motes.frustumCulled = false; }
+        fragmentShader: 'uniform float uK; varying float vA; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(vec3(1.,.8,.5)*vA*uK*(1.-smoothstep(.1,.5,d)),1.); }' }))); dyn.motes.frustumCulled = false; }
 
     /* ---------- walk-around collision boxes: x0, z0, x1, z1 ---------- */
     K.solids = [[-0.75, -0.2, 0.95, 0.83], [-3.65, -4.5, -1.7, -3.35], [-0.2, -4.5, 3.4, -3.7], [3.55, -4.5, 4.65, -2.8], [-6, -1.55, -4.85, 2.25], [-5.6, -4.5, -4.6, -3.3], [-4.6, -4.5, -3.8, -3.95], [4.85, -1.5, 6, 0.9], [5.2, 1.8, 6, 3.4], [-3.6, 4.15, -0.2, 4.5], [0.02, 3.72, 0.55, 4.3], [0.8, 3.45, 1.4, 4.1], [-3.0, 1.72, -2.2, 3.48], [-4.52, 0.73, -4.18, 1.07]];

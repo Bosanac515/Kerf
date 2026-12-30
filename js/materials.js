@@ -71,7 +71,7 @@ vec3 kBump(vec3 vp,vec3 n,float h,float s){
   vec3 dx=dFdx(vp),dy=dFdy(vp); float hx=dFdx(h)*s,hy=dFdy(h)*s;
   vec3 r1=cross(dy,n),r2=cross(n,dx); float det=dot(dx,r1);
   vec3 g=sign(det)*(hx*r1+hy*r2);
-  return normalize(abs(det)*n-g);
+  vec3 q=abs(det)*n-g; float l=dot(q,q); return l>1e-30?q*inversesqrt(l):n;
 }
 `;
 
@@ -131,7 +131,7 @@ vec3 kBump(vec3 vp,vec3 n,float h,float s){
           float fuzz=kn(vWp*vec3(160.,900.,900.));
           vec3 raw=mix(kc,vec3(lum)*vec3(1.05,.99,.84)+.02,.26)*(.78+.2*mark)*(.92+.16*fuzz);
           vec3 smo=mix(kc,vec3(lum)*1.05+.02,.12)*1.04;
-          vec3 oil=pow(kc,vec3(1.3,1.36,1.42))*1.15; oil=mix(oil,vec3(dot(oil,vec3(.3,.6,.1))),.1);
+          vec3 oil=pow(max(kc,0.),vec3(1.3,1.36,1.42))*1.15; oil=mix(oil,vec3(dot(oil,vec3(.3,.6,.1))),.1);
           vec3 fin=uMode<.5?oil:(uMode<1.5?oil*mix(vec3(1.),uFin*2.1,.85):uFin*(uMode>2.5? .9+.16*kn(vWp*vec3(60.,60.,60.)) : .86+.2*kn(vWp*vec3(14.,240.,240.))));
           diffuseColor.rgb=mix(mix(raw,smo,sd),fin,fi);
           kH=mix(mark*.9+fuzz*.5,kH*.35,sd)*(1.-fi*.75);`)
