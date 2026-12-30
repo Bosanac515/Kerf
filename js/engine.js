@@ -17,8 +17,10 @@
     K.ao = new T.GTAOPass(K.scene, K.camera, 4, 4); K.ao.blendIntensity = 0.9; K.ao.updateGtaoMaterial({ radius: 0.32, distanceExponent: 1.4, thickness: 0.6, scale: 1.25, samples: 10 }); K.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 10 });
     // keep see-through things (light shafts, dust) out of the contact-shadow pass
     const hide = K.ao._overrideVisibility.bind(K.ao);
-    K.ao._overrideVisibility = function () { hide(); K.scene.traverse((o) => { if (o.userData.noAO && o.visible) { o.visible = false; K.ao._visibilityCache.push(o); } }); };
-    { const size = K.ao.setSize.bind(K.ao); K.ao.setSize = (w, h) => { const s = K.LEVELS[K.level || 0].ao || 0.5; size(Math.max(2, Math.round(w * s)), Math.max(2, Math.round(h * s))); }; }
+    K.ao._overrideVisibility = function () { hide(); K.scene.traverse((o) => { if (o.userData.noAO && o.visible) { o.visible = false; K.ao._visibilityCache.push(o); } }); if (K.aoFlats) K.aoFlats.visible = true; };
+    const show = K.ao._restoreVisibility.bind(K.ao); K.ao._restoreVisibility = function () { if (K.aoFlats) K.aoFlats.visible = false; show(); };
+    { const m = K.ao.blendMaterial; m.uniforms.uPx = { value: new T.Vector2() }; m.fragmentShader = m.fragmentShader.replace('void main()', 'uniform vec2 uPx;\nvoid main()').replace('texture2D( tDiffuse, vUv )', '( .25 * ( texture2D( tDiffuse, vUv + uPx ) + texture2D( tDiffuse, vUv - uPx ) + texture2D( tDiffuse, vUv + vec2( uPx.x, -uPx.y ) ) + texture2D( tDiffuse, vUv + vec2( -uPx.x, uPx.y ) ) ) )'); }
+    { const size = K.ao.setSize.bind(K.ao); K.ao.setSize = (w, h) => { const s = K.LEVELS[K.level || 0].ao || 0.5; size(Math.max(2, Math.round(w * s)), Math.max(2, Math.round(h * s))); const b = s < 1 ? 0.6 / s : 0; K.ao.blendMaterial.uniforms.uPx.value.set(b / w, b / h); }; }
     c.addPass(K.ao);
     K.bloom = new T.UnrealBloomPass(new T.Vector2(4, 4), 0.28, 0.65, 0.95);
     { const size = K.bloom.setSize.bind(K.bloom); K.bloom.setSize = (w, h) => { const s = K.LEVELS[K.level || 0].bloom; size(Math.max(64, w * s), Math.max(64, h * s)); }; }

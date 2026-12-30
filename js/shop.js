@@ -402,7 +402,7 @@
     const Lg = (K.lights = {});
     const sunDir = (K.sunDir = new T.Vector3(1, -0.5, -0.13).normalize());
     Lg.sun = add(new T.DirectionalLight('#ffc78a', 7)); Lg.sun.position.copy(sunDir).multiplyScalar(-15).add(new T.Vector3(-1, 1.6, 0)); Lg.sun.target.position.set(-1, 1.6, 0); add(Lg.sun.target); Lg.sun.castShadow = true; Lg.sun.shadow.autoUpdate = false; // shadows are redrawn only when something in their light moves
-    Object.assign(Lg.sun.shadow.camera, { left: -6.4, right: 6.4, top: 5, bottom: -5, near: 1, far: 30 }); Lg.sun.shadow.mapSize.set(3072, 2048); Lg.sun.shadow.bias = -0.0004; Lg.sun.shadow.normalBias = 0.012; Lg.sun.shadow.radius = 2.5;
+    Object.assign(Lg.sun.shadow.camera, { left: -6.4, right: 6.4, top: 5.75, bottom: -5, near: 1, far: 30 }); Lg.sun.shadow.mapSize.set(3072, 2048); Lg.sun.shadow.bias = -0.0004; Lg.sun.shadow.normalBias = 0.012; Lg.sun.shadow.radius = 2.5;
     Lg.hemi = add(new T.HemisphereLight('#ffe9cf', '#7a5a3c', 0.7));
     Lg.spots = K.lampPos.map(([x, y, z], i) => { const s = add(new T.SpotLight('#ffd6a4', 12, 6, 1.02, 0.75, 1.6)); s.position.set(x, y + 0.02, z); s.target.position.set(x, 0, z); add(s.target); if (i === 0) { s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(1024, 1024); s.shadow.bias = -0.0006; s.shadow.camera.near = 0.2; } return s; });
     Lg.fire = add(new T.PointLight('#ff7a2a', 3, 4, 1.8)); Lg.fire.position.set(-4.95, 0.6, -3.3);
@@ -424,6 +424,15 @@
       for (let i = 0; i < 9; i++) { const y = w.y0 + ((i + 0.5) / 9) * (w.y1 - w.y0); quad(new T.Vector3(-HX, y, w.z - w.w / 2), new T.Vector3(-HX, y, w.z + w.w / 2)); }
     }
     dyn.shafts = add(new T.Mesh(T.mergeGeometries(sg), shaftMat)); dyn.shafts.renderOrder = 5; dyn.shafts.userData.noAO = true; dyn.shafts.frustumCulled = false;
+
+    /* ---------- flat stand-ins for the board walls, floor and ceiling ----------
+       Only the contact-shadow pass sees these. Without them it picks up the 3 mm gaps between boards as dotted lines. */
+    { const g = [], quad = (w, h, x, y, z, rx, ry) => { const q = new T.PlaneGeometry(w, h); q.rotateX(rx); q.rotateY(ry); q.translate(x, y, z); g.push(q); }, e = 0.0015, H2 = PI / 2;
+      quad(12, 9, 0, 0.001 + e, 0, -H2, 0); quad(12, 9, 0, HY - 0.015 - e, 0, H2, 0);
+      quad(9, HY, HX - 0.02 - e, HY / 2, 0, 0, -H2); quad(12, HY, 0, HY / 2, HZ - 0.02 - e, 0, PI);
+      let z0 = -HZ; const left = (za, zb, ya, yb) => { if (zb - za > 0.01 && yb - ya > 0.01) quad(zb - za, yb - ya, -HX + 0.02 + e, (ya + yb) / 2, (za + zb) / 2, 0, H2); };
+      for (const w of [...K.windows].sort((a, b) => a.z - b.z)) { left(z0, w.z - w.w / 2, 0, HY); left(w.z - w.w / 2, w.z + w.w / 2, 0, Math.min(1, w.y0)); left(w.z - w.w / 2, w.z + w.w / 2, w.y1, HY); z0 = w.z + w.w / 2; } left(z0, HZ, 0, HY);
+      const m = (K.aoFlats = new T.Mesh(T.mergeGeometries(g), new T.MeshBasicMaterial())); m.visible = false; m.frustumCulled = false; room.add(m); }
 
     /* ---------- floating dust ---------- */
     { const n = 900, p = new Float32Array(n * 3), s = new Float32Array(n); for (let i = 0; i < n; i++) { p[i * 3] = rnd(-5.8, 4); p[i * 3 + 1] = rnd(0.1, 3.4); p[i * 3 + 2] = rnd(-4.3, 4.3); s[i] = rnd(100); }
